@@ -1,6 +1,10 @@
 <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1565c0"><title>Marcels Haushaltsbuch</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Haushaltsbuch">
 <style>
 body{font-family:system-ui,sans-serif;margin:0;background:#f2f4f7;color:#222}
 header{background:#1565c0;color:#fff;padding:14px 16px;font-size:20px;font-weight:600}
@@ -36,6 +40,8 @@ button.blue{background:#1565c0}button.grey{background:#777}
 <button class="blue" onclick="exportieren()">Neue Buchungen exportieren</button>
 <div style="font-size:13px;color:#1565c0;margin-top:6px;text-align:center">📁 Speichern in: Google Drive → Cloud-Ablage → Finanzplan</div>
 <button class="grey" onclick="alleExport()">Alle Buchungen nochmal exportieren</button>
+<button class="grey" onclick="$('importDatei').click()">Buchungen aus Export-Datei übernehmen</button>
+<input type="file" id="importDatei" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden>
 </div>
 <div class="card"><b>Letzte Buchungen</b><div id="liste"></div></div>
 <script>
@@ -116,7 +122,7 @@ function anzeigen(){
  const neu=daten.filter(d=>!d.exportiert).length;
  $("info").textContent=neu+" neue Buchung(en) noch nicht exportiert, insgesamt "+daten.length+" gespeichert.";
  const s=[...daten].sort((a,b)=>b.datum.localeCompare(a.datum)).slice(0,30);
- $("liste").innerHTML=s.map(d=>`<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"} ${d.exportiert?"":'<span class="new">neu</span>'}<small>${datumDE(d.datum)} · ${d.kat}</small></div><div>${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')">✕</button></div></div>`).join("")||"<p>Noch keine Buchungen.</p>";
+ $("liste").innerHTML=s.map(d=>`<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"} ${d.exportiert?"":'<span class="new">neu</span>'}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div>${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')">✕</button></div></div>`).join("")||"<p>Noch keine Buchungen.</p>";
 }
 async function dateiTeilen(liste){
  if(!liste.length){alert("Keine Buchungen zum Exportieren.");return false;}
@@ -130,5 +136,30 @@ async function dateiTeilen(liste){
 }
 async function exportieren(){const neu=daten.filter(d=>!d.exportiert);if(await dateiTeilen(neu)){neu.forEach(d=>d.exportiert=true);sichern();anzeigen();}}
 async function alleExport(){await dateiTeilen(daten);}
+// --- Export-Datei wieder einlesen (z. B. beim Umzug in die installierte App) ---
+// Übernommene Buchungen gelten als "neu"; Excel überspringt beim Import bereits bekannte IDs.
+function exportLesen(text){
+ const zeilen=text.replace(/^\ufeff/,"").split(/\r?\n/).filter(z=>z.trim());
+ if(zeilen.shift()!=="ID;Datum;Beschreibung;Kategorie;Monat;Betrag")return null;
+ const liste=[];let fehler=0;
+ zeilen.forEach(z=>{
+  const t=z.split(";");const dt=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(t[1]||"");const betrag=parseFloat((t[5]||"").replace(",","."));
+  if(t.length!==6||!/^[a-z0-9]+$/.test(t[0])||!dt||!(betrag>0)){fehler++;return;}
+  liste.push({id:t[0],datum:dt[3]+"-"+dt[2]+"-"+dt[1],beschr:t[2],kat:t[3],monat:t[4],betrag,exportiert:false});
+ });
+ return {liste,fehler};
+}
+$("importDatei").addEventListener("change",async e=>{
+ const datei=e.target.files[0];if(!datei)return;
+ const erg=exportLesen(await datei.text());e.target.value="";
+ if(!erg){alert("Das ist keine Export-Datei aus dem Haushaltsbuch.");return;}
+ const bekannt=new Set(daten.map(d=>d.id));
+ const neu=erg.liste.filter(d=>!bekannt.has(d.id)&&bekannt.add(d.id));
+ neu.forEach(d=>{daten.push(d);if(d.beschr)vorschlMerken(d.beschr,d.kat,d.datum);});
+ localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
+ sichern();anzeigen();
+ alert(neu.length+" Buchung(en) übernommen, "+(erg.liste.length-neu.length)+" waren schon vorhanden."+(erg.fehler?" "+erg.fehler+" Zeile(n) nicht lesbar.":""));
+});
 anzeigen();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(e=>console.warn("Offline-Speicher nicht verfügbar:",e));
 </script></body></html>
