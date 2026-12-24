@@ -145,7 +145,7 @@ function loeschen(id){
 function anzeigen(){
  const neu=daten.filter(d=>!d.exportiert).length;
  const weg=geloescht.filter(g=>!g.exportiert).length;
- $("info").textContent=neu+" neue Buchung(en)"+(weg?" und "+weg+" Löschung(en)":"")+" noch nicht exportiert, insgesamt "+daten.length+" gespeichert.";
+ $("info").textContent=neu+" neue Buchung(en)"+(weg?" und "+weg+" Löschung(en)":"")+" noch nicht exportiert, insgesamt "+daten.length+" gespeichert. App-Version 5.";
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
  const alt=new Set(s.filter(d=>d.exportiert).slice(10));
@@ -176,7 +176,11 @@ async function exportieren(){
   sichern();geloeschtSichern();anzeigen();
  }
 }
-async function alleExport(){await dateiTeilen(daten,geloescht);}
+async function alleExport(){
+ const alle=[...daten];
+ // Auch "neue" Buchungen stehen jetzt in einer Datei: Werden sie später gelöscht, muss der Finanzplan es erfahren
+ if(await dateiTeilen(alle,geloescht)){alle.forEach(d=>d.ausDatei=true);sichern();}
+}
 // --- Export-Datei wieder einlesen (z. B. beim Umzug in die installierte App) ---
 // Übernommene Buchungen gelten als "neu"; Excel überspringt beim Import bereits bekannte IDs.
 function exportLesen(text){
