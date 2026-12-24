@@ -1,28 +1,32 @@
 <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#1565c0"><title>Marcels Haushaltsbuch</title>
+<meta name="theme-color" content="#17202b"><meta name="color-scheme" content="dark"><title>Marcels Haushaltsbuch</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/app-192.png">
 <link rel="apple-touch-icon" href="icons/app-apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Haushaltsbuch">
 <style>
-body{font-family:system-ui,sans-serif;margin:0;background:#f2f4f7;color:#222}
-header{background:#1565c0;color:#fff;padding:14px 16px;font-size:20px;font-weight:600}
-.card{background:#fff;margin:12px;padding:14px;border-radius:12px;box-shadow:0 1px 3px #0002}
-label{display:block;font-size:13px;color:#555;margin-top:10px}
-input,select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid #ccc;border-radius:8px;margin-top:4px}
+:root{color-scheme:dark;--grund:#12151a;--karte:#1d2229;--feld:#151a20;--rand:#48525f;--linie:#2e353f;--text:#e6e9ee;--leise:#a9b3c0;--blau:#90caf9;--rot:#ff8a80}
+body{font-family:system-ui,sans-serif;margin:0;background:var(--grund);color:var(--text)}
+header{background:#17202b;color:#fff;padding:14px 16px;font-size:20px;font-weight:600;border-bottom:1px solid var(--linie)}
+.card{background:var(--karte);margin:12px;padding:14px;border-radius:12px;border:1px solid var(--linie)}
+label{display:block;font-size:13px;color:var(--leise);margin-top:10px}
+input,select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--rand);border-radius:8px;margin-top:4px;background:var(--feld);color:var(--text)}
+input::placeholder{color:#8a95a3}
 button{font-size:17px;padding:12px;border:0;border-radius:8px;width:100%;margin-top:14px;color:#fff;background:#2e7d32}
-button.blue{background:#1565c0}button.grey{background:#777}
-.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee;font-size:15px}
-.row small{color:#777;display:block}.new{color:#c62828;font-size:12px}
-.del{background:none;color:#c62828;width:auto;margin:0;padding:4px 8px;font-size:18px}
-#info{font-size:14px;color:#555}
+button.blue{background:#1565c0}button.grey{background:#465160}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--linie);font-size:15px}
+.row small{color:var(--leise);display:block}.new{color:var(--rot);font-size:12px}
+.del{background:none;color:var(--rot);width:auto;margin:0;padding:4px 8px;font-size:18px}
+#info{font-size:14px;color:var(--leise)}
+.ablage{font-size:13px;color:var(--blau);margin-top:6px;text-align:center}
+#aeltere summary{padding:14px 0 6px;color:var(--blau);font-size:15px;cursor:pointer}
 .ac{position:relative}
-#vorschlagBox{position:absolute;left:0;right:0;top:100%;z-index:10;background:#fff;border:1px solid #ccc;border-radius:8px;margin-top:2px;box-shadow:0 4px 12px #0003;max-height:240px;overflow-y:auto;display:none}
-#vorschlagBox div{padding:12px 10px;font-size:17px;border-bottom:1px solid #eee;cursor:pointer}
+#vorschlagBox{position:absolute;left:0;right:0;top:100%;z-index:10;background:#262d36;border:1px solid var(--rand);border-radius:8px;margin-top:2px;box-shadow:0 4px 12px #0009;max-height:240px;overflow-y:auto;display:none}
+#vorschlagBox div{padding:12px 10px;font-size:17px;border-bottom:1px solid var(--linie);cursor:pointer}
 #vorschlagBox div:last-child{border-bottom:0}
-#vorschlagBox div.aktiv,#vorschlagBox div:active{background:#e3f2fd}
-#vorschlagBox small{color:#777;font-size:13px;margin-left:6px}
+#vorschlagBox div.aktiv,#vorschlagBox div:active{background:#24415f}
+#vorschlagBox small{color:var(--leise);font-size:13px;margin-left:6px}
 </style></head><body>
 <header>Marcels Haushaltsbuch</header>
 <div class="card">
@@ -38,14 +42,18 @@ button.blue{background:#1565c0}button.grey{background:#777}
 <div class="card">
 <div id="info"></div>
 <button class="blue" onclick="exportieren()">Neue Buchungen exportieren</button>
-<div style="font-size:13px;color:#1565c0;margin-top:6px;text-align:center">📁 Speichern in: Google Drive → Cloud-Ablage → Finanzplan</div>
+<div class="ablage">📁 Speichern in: Google Drive → Cloud-Ablage → Finanzplan</div>
 <button class="grey" onclick="alleExport()">Alle Buchungen nochmal exportieren</button>
 <button class="grey" onclick="$('importDatei').click()">Buchungen aus Export-Datei übernehmen</button>
 <input type="file" id="importDatei" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden>
 </div>
-<div class="card"><b>Letzte Buchungen</b><div id="liste"></div></div>
+<div class="card"><b>Letzte Buchungen</b><div id="liste"></div>
+<details id="aeltere" hidden><summary></summary><div id="listeAlt"></div></details></div>
 <script>
-const KAT=["Hauptjob Lohn", "Nebenjob Lohn", "von Tagesgeld", "Kapitalerträge / Investments", "Bargeld abgehoben", "Sonstige Einnahmen", "Miete / Wohnen", "Nebenkosten (ING)", "Sparen Tagesgeld/TradeRepublic", "Versicherungen", "Internet & Mobilfunk", "Abonnements", "Lebensmittel & Haushalt", "Auto / Transport", "Freizeit & Hobbys", "Restaurants & Lieferdienste", "Shopping & Kleidung", "Unvorhergesehenes", "Unterhaltszahlung", "Geldstrafen/Bußgelder", "für Automat Geschäft", "Zigaretten/Kaffee to go", "Amazon"];
+const KAT=["Hauptjob Lohn", "Nebenjob Lohn", "von Tagesgeld", "Kapitalerträge / Investments", "Bargeld abgehoben", "Sonstige Einnahmen", "Miete / Wohnen", "Nebenkosten (ING)", "Sparen Tagesgeld/TradeRepublic", "Versicherungen", "Internet & Mobilfunk", "Abonnements", "Lebensmittel", "Haushalt", "Drogerieartikel", "Auto / Transport / Sprit", "Freizeit & Hobbys", "Restaurants & Lieferdienste", "Shopping & Kleidung", "Unvorhergesehenes", "Unterhaltszahlung", "Geldstrafen/Bußgelder", "für Automat Geschäft", "Zigaretten/Kaffee to go", "Amazon Bestellungen", "Taschengeld Kinder", "Geschenke", "Glücksspiel", "Online-Porto"];
+// Frühere Kategorienamen; die Namen müssen mit dem Blatt "Einstellungen" im Finanzplan übereinstimmen.
+const KAT_ALT={"Lebensmittel & Haushalt":"Lebensmittel","Auto / Transport":"Auto / Transport / Sprit","Amazon":"Amazon Bestellungen"};
+const katNeu=k=>Object.hasOwn(KAT_ALT,k)?KAT_ALT[k]:k;
 const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const MONATE=MON;
 let daten=JSON.parse(localStorage.getItem("hb_daten")||"[]");
@@ -56,9 +64,11 @@ function heute(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 function monatSetzen(){const m=parseInt($("datum").value.slice(5,7));if(m)$("monat").value=MONATE[m-1];}
 $("datum").value=heute();monatSetzen();
 $("datum").addEventListener("change",monatSetzen);
-$("kat").value=localStorage.getItem("hb_letzteKat")||"Lebensmittel & Haushalt";
+$("kat").value=katNeu(localStorage.getItem("hb_letzteKat")||"Lebensmittel");
 function sichern(){localStorage.setItem("hb_daten",JSON.stringify(daten));}
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+// Gespeicherte Buchungen auf die neuen Kategorienamen umstellen
+if(daten.some(d=>katNeu(d.kat)!==d.kat)){daten.forEach(d=>{d.kat=katNeu(d.kat);});sichern();}
 // --- Beschreibungs-Vorschläge: eigener Speicher, bleibt auch nach dem Löschen von Buchungen erhalten ---
 let vorschl=JSON.parse(localStorage.getItem("hb_beschreibungen")||"{}"); // {schluessel:{text,anzahl,zuletzt,kat}}
 function vorschlMerken(text,kat,zeit){
@@ -69,6 +79,10 @@ function vorschlMerken(text,kat,zeit){
 // Einmalig vorhandene Buchungen übernehmen
 if(!localStorage.getItem("hb_beschreibungen")){
  daten.forEach(d=>{if(d.beschr)vorschlMerken(d.beschr,d.kat,d.datum||"");});
+ localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
+}
+if(Object.values(vorschl).some(v=>katNeu(v.kat)!==v.kat)){
+ Object.values(vorschl).forEach(v=>{v.kat=katNeu(v.kat);});
  localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
 }
 let treffer=[],aktiv=-1;
@@ -121,9 +135,15 @@ function loeschen(id){if(confirm("Buchung löschen?")){daten=daten.filter(d=>d.i
 function anzeigen(){
  const neu=daten.filter(d=>!d.exportiert).length;
  $("info").textContent=neu+" neue Buchung(en) noch nicht exportiert, insgesamt "+daten.length+" gespeichert.";
- const s=[...daten].sort((a,b)=>b.datum.localeCompare(a.datum)).slice(0,30);
- $("liste").innerHTML=s.map(d=>`<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"} ${d.exportiert?"":'<span class="new">neu</span>'}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div>${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')">✕</button></div></div>`).join("")||"<p>Noch keine Buchungen.</p>";
+ // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
+ const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
+ const alt=new Set(s.filter(d=>d.exportiert).slice(10));
+ $("liste").innerHTML=s.filter(d=>!alt.has(d)).map(zeile).join("")||"<p>Noch keine Buchungen.</p>";
+ $("listeAlt").innerHTML=[...alt].map(zeile).join("");
+ $("aeltere").hidden=!alt.size;
+ $("aeltere").firstElementChild.textContent="Ältere Buchungen ("+alt.size+")";
 }
+function zeile(d){return `<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"} ${d.exportiert?"":'<span class="new">neu</span>'}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div>${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')">✕</button></div></div>`;}
 async function dateiTeilen(liste){
  if(!liste.length){alert("Keine Buchungen zum Exportieren.");return false;}
  const zeilen=["ID;Datum;Beschreibung;Kategorie;Monat;Betrag"].concat(liste.map(d=>[d.id,datumDE(d.datum),(d.beschr||"").replace(/;/g,","),d.kat,d.monat,d.betrag.toFixed(2).replace(".",",")].join(";")));
@@ -145,7 +165,7 @@ function exportLesen(text){
  zeilen.forEach(z=>{
   const t=z.split(";");const dt=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(t[1]||"");const betrag=parseFloat((t[5]||"").replace(",","."));
   if(t.length!==6||!/^[a-z0-9]+$/.test(t[0])||!dt||!(betrag>0)){fehler++;return;}
-  liste.push({id:t[0],datum:dt[3]+"-"+dt[2]+"-"+dt[1],beschr:t[2],kat:t[3],monat:t[4],betrag,exportiert:false});
+  liste.push({id:t[0],datum:dt[3]+"-"+dt[2]+"-"+dt[1],beschr:t[2],kat:katNeu(t[3]),monat:t[4],betrag,exportiert:false});
  });
  return {liste,fehler};
 }
