@@ -1,7 +1,7 @@
 // Zwischengespeichert werden nur die App-Dateien. Die Buchungen liegen im localStorage und sind davon unberührt.
 const PREFIX = "haushaltsbuch-";
-const CACHE = PREFIX + "v1";
-const DATEIEN = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
+const CACHE = PREFIX + "v2";
+const DATEIEN = ["./", "manifest.webmanifest", "icons/app-192.png", "icons/app-512.png", "icons/app-maskable-512.png", "icons/app-apple-180.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
