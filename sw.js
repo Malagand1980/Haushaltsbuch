@@ -1,10 +1,10 @@
 // Zwischengespeichert werden nur die App-Dateien. Die Buchungen liegen im localStorage und sind davon unberührt.
 const PREFIX = "haushaltsbuch-";
-const CACHE = PREFIX + "v4";
+const CACHE = PREFIX + "v5";
 const DATEIEN = ["./", "manifest.webmanifest", "icons/app-192.png", "icons/app-512.png", "icons/app-maskable-512.png", "icons/app-apple-180.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN.map(d => new Request(d, {cache: "reload"})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
@@ -17,7 +17,8 @@ self.addEventListener("activate", e => {
 async function laden(req) {
   const cache = await caches.open(CACHE);
   const schluessel = req.mode === "navigate" ? "./" : req;
-  const netz = fetch(req).then(async antwort => {
+  // "no-cache": beim Server nachfragen, sonst liefert der Browser-Speicher bis zu 10 Minuten lang die alte Version
+  const netz = fetch(req, {cache: "no-cache"}).then(async antwort => {
     if (antwort.ok) await cache.put(schluessel, antwort.clone());
     return antwort;
   });
