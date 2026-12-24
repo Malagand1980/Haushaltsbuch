@@ -66,6 +66,9 @@ $("datum").value=heute();monatSetzen();
 $("datum").addEventListener("change",monatSetzen);
 $("kat").value=katNeu(localStorage.getItem("hb_letzteKat")||"Lebensmittel");
 function sichern(){localStorage.setItem("hb_daten",JSON.stringify(daten));}
+// Mit ✕ gelöschte Buchungen, die schon exportiert waren: {id,exportiert}. Der nächste Export meldet sie dem Finanzplan.
+let geloescht=JSON.parse(localStorage.getItem("hb_geloescht")||"[]");
+function geloeschtSichern(){localStorage.setItem("hb_geloescht",JSON.stringify(geloescht));}
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 // Gespeicherte Buchungen auf die neuen Kategorienamen umstellen
 if(daten.some(d=>katNeu(d.kat)!==d.kat)){daten.forEach(d=>{d.kat=katNeu(d.kat);});sichern();}
@@ -121,20 +124,28 @@ $("beschr").addEventListener("keydown",e=>{
 });
 function euro(x){return x.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";}
 function datumDE(s){return s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4);}
+function neueId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 function speichern(){
  const b=parseFloat($("betrag").value.replace(/\./g,"").replace(",","."));
  if(!$("datum").value){alert("Bitte Datum eingeben");return;}
  if(isNaN(b)||b<=0){alert("Bitte gültigen Betrag eingeben");return;}
- daten.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),datum:$("datum").value,
+ daten.push({id:neueId(),datum:$("datum").value,
   beschr:$("beschr").value.trim(),kat:$("kat").value,monat:$("monat").value,betrag:b,exportiert:false});
  localStorage.setItem("hb_letzteKat",$("kat").value);
  if($("beschr").value.trim()){vorschlMerken($("beschr").value.trim(),$("kat").value,new Date().toISOString());localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));}
  sichern();$("betrag").value="";$("beschr").value="";anzeigen();
 }
-function loeschen(id){if(confirm("Buchung löschen?")){daten=daten.filter(d=>d.id!==id);sichern();anzeigen();}}
+function loeschen(id){
+ const b=daten.find(d=>d.id===id);if(!b)return;
+ const war=b.exportiert||b.ausDatei; // steht vermutlich schon im Finanzplan
+ if(!confirm(war?"Buchung löschen? Nach dem nächsten Export wird sie auch aus der Excel-Tabelle entfernt.":"Buchung löschen?"))return;
+ if(war){geloescht.push({id,exportiert:false});geloeschtSichern();}
+ daten=daten.filter(d=>d.id!==id);sichern();anzeigen();
+}
 function anzeigen(){
  const neu=daten.filter(d=>!d.exportiert).length;
- $("info").textContent=neu+" neue Buchung(en) noch nicht exportiert, insgesamt "+daten.length+" gespeichert.";
+ const weg=geloescht.filter(g=>!g.exportiert).length;
+ $("info").textContent=neu+" neue Buchung(en)"+(weg?" und "+weg+" Löschung(en)":"")+" noch nicht exportiert, insgesamt "+daten.length+" gespeichert.";
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
  const alt=new Set(s.filter(d=>d.exportiert).slice(10));
@@ -144,9 +155,11 @@ function anzeigen(){
  $("aeltere").firstElementChild.textContent="Ältere Buchungen ("+alt.size+")";
 }
 function zeile(d){return `<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"} ${d.exportiert?"":'<span class="new">neu</span>'}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div>${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')">✕</button></div></div>`;}
-async function dateiTeilen(liste){
- if(!liste.length){alert("Keine Buchungen zum Exportieren.");return false;}
- const zeilen=["ID;Datum;Beschreibung;Kategorie;Monat;Betrag"].concat(liste.map(d=>[d.id,datumDE(d.datum),(d.beschr||"").replace(/;/g,","),d.kat,d.monat,d.betrag.toFixed(2).replace(".",",")].join(";")));
+// Löschzeilen haben absichtlich nur zwei Felder: Ein älteres Makro im Finanzplan überspringt sie.
+const LOESCHZEILE="LOESCHEN;";
+async function dateiTeilen(liste,weg){
+ if(!liste.length&&!weg.length){alert("Keine Buchungen zum Exportieren.");return false;}
+ const zeilen=["ID;Datum;Beschreibung;Kategorie;Monat;Betrag"].concat(liste.map(d=>[d.id,datumDE(d.datum),(d.beschr||"").replace(/;/g,","),d.kat,d.monat,d.betrag.toFixed(2).replace(".",",")].join(";")),weg.map(g=>LOESCHZEILE+g.id));
  const name="Buchungen_"+heute()+"_"+new Date().getHours()+"-"+String(new Date().getMinutes()).padStart(2,"0")+".csv";
  const datei=new File(["\ufeff"+zeilen.join("\r\n")],name,{type:"text/csv"});
  try{
@@ -154,8 +167,16 @@ async function dateiTeilen(liste){
  }catch(e){if(e.name==="AbortError")return false;}
  const a=document.createElement("a");a.href=URL.createObjectURL(datei);a.download=name;a.click();return true;
 }
-async function exportieren(){const neu=daten.filter(d=>!d.exportiert);if(await dateiTeilen(neu)){neu.forEach(d=>d.exportiert=true);sichern();anzeigen();}}
-async function alleExport(){await dateiTeilen(daten);}
+async function exportieren(){
+ const neu=daten.filter(d=>!d.exportiert),weg=geloescht.filter(g=>!g.exportiert);
+ if(await dateiTeilen(neu,weg)){
+  neu.forEach(d=>d.exportiert=true);weg.forEach(g=>g.exportiert=true);
+  // Während des Teilens gelöscht: ist jetzt in der Datei, muss also auch als Löschung gemeldet werden
+  neu.filter(d=>!daten.includes(d)).forEach(d=>geloescht.push({id:d.id,exportiert:false}));
+  sichern();geloeschtSichern();anzeigen();
+ }
+}
+async function alleExport(){await dateiTeilen(daten,geloescht);}
 // --- Export-Datei wieder einlesen (z. B. beim Umzug in die installierte App) ---
 // Übernommene Buchungen gelten als "neu"; Excel überspringt beim Import bereits bekannte IDs.
 function exportLesen(text){
@@ -163,9 +184,10 @@ function exportLesen(text){
  if(zeilen.shift()!=="ID;Datum;Beschreibung;Kategorie;Monat;Betrag")return null;
  const liste=[];let fehler=0;
  zeilen.forEach(z=>{
+  if(z.startsWith(LOESCHZEILE))return;
   const t=z.split(";");const dt=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(t[1]||"");const betrag=parseFloat((t[5]||"").replace(",","."));
   if(t.length!==6||!/^[a-z0-9]+$/.test(t[0])||!dt||!(betrag>0)){fehler++;return;}
-  liste.push({id:t[0],datum:dt[3]+"-"+dt[2]+"-"+dt[1],beschr:t[2],kat:katNeu(t[3]),monat:t[4],betrag,exportiert:false});
+  liste.push({id:t[0],datum:dt[3]+"-"+dt[2]+"-"+dt[1],beschr:t[2],kat:katNeu(t[3]),monat:t[4],betrag,exportiert:false,ausDatei:true});
  });
  return {liste,fehler};
 }
@@ -175,6 +197,9 @@ $("importDatei").addEventListener("change",async e=>{
  if(!erg){alert("Das ist keine Export-Datei aus dem Haushaltsbuch.");return;}
  const bekannt=new Set(daten.map(d=>d.id));
  const neu=erg.liste.filter(d=>!bekannt.has(d.id)&&bekannt.add(d.id));
+ // Zurückgeholte Buchungen: offene Löschung aufheben; ist sie schon gemeldet, braucht die Buchung eine neue ID
+ neu.forEach(d=>{const g=geloescht.find(g=>g.id===d.id);if(!g)return;if(g.exportiert)d.id=neueId();else geloescht=geloescht.filter(x=>x!==g);});
+ geloeschtSichern();
  neu.forEach(d=>{daten.push(d);if(d.beschr)vorschlMerken(d.beschr,d.kat,d.datum);});
  localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
  sichern();anzeigen();
