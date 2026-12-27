@@ -12,7 +12,7 @@ const SCOPE="https://www.googleapis.com/auth/drive.file";
 const DRIVE="https://www.googleapis.com/drive/v3/files",SHEETS="https://sheets.googleapis.com/v4/spreadsheets/";
 // Feste Blatt-IDs aus vorlage.json. So findet die App die Blätter auch, wenn jemand sie umbenennt.
 const DASHBOARD=101,BUDGET=102,BUCHUNGEN=11909977,EINSTELLUNGEN=104,KAT_PLATZ=100;
-const G=Object.assign({an:false,mail:"",datei:"",done:{},kat:{},fertig:false},JSON.parse(localStorage.getItem("hb_google")||"null"));
+const G=Object.assign({an:false,mail:"",datei:"",done:{},kat:{},fertig:false,loeschen:false},JSON.parse(localStorage.getItem("hb_google")||"null"));
 let token=null,ablauf=0,laeuft=false,nochmal=false,abgemeldet=0;
 const merken=()=>localStorage.setItem("hb_google",JSON.stringify(G));
 const fehler=(code,text)=>Object.assign(new Error(text||code),{code});
@@ -115,6 +115,19 @@ function kategorienAbgleichen(zeilen){
  if(tab.length>KAT_PLATZ)throw fehler("google","In die Tabelle passen höchstens "+KAT_PLATZ+" Kategorien");
  return {inhalt:Array.from({length:KAT_PLATZ},(_,i)=>tab[i]?[tab[i].name,tab[i].gruppe,tab[i].aktiv?"ja":"nein"]:["","",""]),umbenannt};
 }
+// Fehlt eine Buchung in der Tabelle, gilt sie nur dann als dort oder auf einem anderen Gerät gelöscht, wenn sie genau so
+// schon einmal nachweislich in der Tabelle stand. Neue, noch nicht übertragene Buchungen haben keinen Eintrag in G.done.
+function warAbgeglichen(d,umbenannt){
+ const s=G.done[d.id];
+ return !!s&&(s===stand(d)||umbenannt.some(([alt,neu])=>neu===d.kat&&s===stand({...d,kat:alt})));
+}
+// Fehlen auffällig viele, wurde die Tabelle vielleicht versehentlich geleert. Beim ersten Mal nach der Umstellung auf
+// Version 11 immer fragen, denn bis dahin konnten Buchungen unbemerkt in der Tabelle fehlen.
+function loeschenErlaubt(weg){
+ if(G.loeschen&&weg.length<=5)return true;
+ const liste=weg.slice(0,5).map(d=>datumDE(d.datum)+" "+(d.beschr||d.kat)+", "+euro(d.betrag)).join("\n")+(weg.length>5?"\n…":"");
+ return confirm((weg.length===1?"Eine Buchung aus der App steht":weg.length+" Buchungen aus der App stehen")+" nicht mehr in der Google-Tabelle:\n\n"+liste+"\n\nOK: auch in der App löschen.\nAbbrechen: behalten und wieder in die Tabelle eintragen.");
+}
 // Gleicht die Buchungen ab. Ergebnis: neuer Inhalt für Buchungen!A2:F
 function buchungenAbgleichen(alt,umbenannt){
  const inApp=new Map(daten.map(d=>[d.id,d])),gesehen=new Set(),zeilen=[];
@@ -135,7 +148,10 @@ function buchungenAbgleichen(alt,umbenannt){
   if(id)gesehen.add(id);
   zeilen.push(z);
  }
- for(const d of inApp.values())if(!gesehen.has(d.id)&&G.done[d.id]!==stand(d))zeilen.push(alsZeile(d));
+ const fehlt=[...inApp.values()].filter(d=>!gesehen.has(d.id)),weg=new Set(fehlt.filter(d=>warAbgeglichen(d,umbenannt)));
+ if(weg.size&&!loeschenErlaubt([...weg]))weg.clear();
+ if(weg.size)daten=daten.filter(d=>!weg.has(d));
+ for(const d of fehlt)if(!weg.has(d))zeilen.push(alsZeile(d));
  // Nach Datum ordnen, gleiche Tage bleiben in ihrer Reihenfolge, Zeilen ohne Datum stehen unten
  const tag=z=>typeof z[0]==="number"?z[0]:Infinity;
  return zeilen.sort((x,y)=>tag(x)<tag(y)?-1:tag(x)>tag(y)?1:0);
@@ -145,7 +161,7 @@ function buchungenAbgleichen(alt,umbenannt){
 async function abgleichen(){
  await tabelleFinden();
  let b=await blaetter();
- if(!b.has(BUCHUNGEN)&&!b.has(EINSTELLUNGEN)){await vorlageEinrichten(b);b=await blaetter();}
+ if(!b.has(BUCHUNGEN)&&!b.has(EINSTELLUNGEN)){await vorlageEinrichten(b);G.done={};G.kat={};merken();b=await blaetter();}
  if(!b.has(BUCHUNGEN)||!b.has(EINSTELLUNGEN))throw fehler("google","In der Tabelle fehlt das Blatt „Buchungen“ oder „Einstellungen“");
  // Diagramme erst in einem eigenen Schritt: Zusammen mit neuen Zellen angelegt, verlieren sie bei Google Farben und Achsentitel
  if(!G.fertig&&b.has(DASHBOARD)){
@@ -176,8 +192,14 @@ async function abgleichen(){
  if(jahr?.[0]?.[0]&&b.get(BUDGET)?.title.startsWith("Monatsbudget")&&b.get(BUDGET).title!==titel)an.push({updateSheetProperties:{properties:{sheetId:BUDGET,title:titel},fields:"title"}});
  const done=Object.fromEntries(daten.map(d=>[d.id,stand(d)]));
  const kat=Object.fromEntries(kategorien.map(({id,name,gruppe,aktiv})=>[id,{name,gruppe,aktiv}]));
- if(an.length)await umbauen(an);
- G.done=done;G.kat=kat;merken();
+ if(an.length){
+  await umbauen(an);
+  // Nur merken, was wirklich angekommen ist: Überträgt ein zweites Gerät gleichzeitig, kann es eine Zeile überschreiben
+  const da=await api("GET",SHEETS+G.datei+"/values/"+encodeURIComponent(name(BUCHUNGEN)+"F2:F"));
+  const ids=new Set((da.values||[]).map(z=>String(z[0]??"").trim()));
+  for(const id of Object.keys(done))if(!ids.has(id))delete done[id];
+ }
+ G.done=done;G.kat=kat;G.loeschen=true;merken();
 }
 async function uebertragen(){
  if(laeuft){nochmal=true;return;}
