@@ -130,7 +130,7 @@ function buchungenAbgleichen(alt,umbenannt){
   else if(id&&G.done[id])continue; // in der App gelöscht
   else if(t){ // steht nur in der Tabelle: von einem anderen Gerät oder von Hand eingetragen
    if(!id){id=t.id=neueId();z=z.with(5,id);}
-   daten.push({...t,exportiert:true,ausDatei:true});
+   daten.push(t);
   }
   if(id)gesehen.add(id);
   zeilen.push(z);
