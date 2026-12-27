@@ -17,7 +17,7 @@ input::placeholder{color:#8a95a3}
 button{font-size:17px;padding:12px;border:0;border-radius:8px;width:100%;margin-top:14px;color:#fff;background:#2e7d32}
 button.blue{background:#1565c0}button.grey{background:#465160}
 .row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--linie);font-size:15px}
-.row small{color:var(--leise);display:block}.new{color:var(--rot);font-size:12px}
+.row small{color:var(--leise);display:block}
 .del{background:none;color:var(--rot);width:auto;margin:0;padding:4px 8px;font-size:18px}
 #info{font-size:14px;color:var(--leise)}
 .link{background:none;color:var(--blau);width:auto;margin:6px 0 0;padding:6px 0;font-size:15px}
@@ -58,8 +58,6 @@ dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0
 </div>
 <div class="card">
 <div id="info"></div>
-<button class="blue" onclick="exportieren()">Neue Buchungen exportieren</button>
-<button class="grey" onclick="alleExport()">Alle Buchungen nochmal exportieren</button>
 <button class="grey" onclick="$('importDatei').click()">Buchungen aus Datei importieren (CSV)</button>
 <input type="file" id="importDatei" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden>
 </div>
@@ -131,9 +129,6 @@ $("datum").value=heute();monatSetzen();
 $("datum").addEventListener("change",monatSetzen);
 gruppenAuswahl($("kat"),katNeu(localStorage.getItem("hb_letzteKat")||"Lebensmittel"));
 function sichern(){localStorage.setItem("hb_daten",JSON.stringify(daten));}
-// Mit ✕ gelöschte Buchungen, die schon exportiert waren: {id,exportiert}. Der nächste Export meldet sie dem Finanzplan.
-let geloescht=JSON.parse(localStorage.getItem("hb_geloescht")||"[]");
-function geloeschtSichern(){localStorage.setItem("hb_geloescht",JSON.stringify(geloescht));}
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 // Gespeicherte Buchungen auf die neuen Kategorienamen umstellen
 if(daten.some(d=>katNeu(d.kat)!==d.kat)){daten.forEach(d=>{d.kat=katNeu(d.kat);});sichern();}
@@ -190,7 +185,7 @@ $("beschr").addEventListener("keydown",e=>{
 function euro(x){return x.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";}
 function datumDE(s){return s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4);}
 // --- Kategorien bearbeiten ---
-// Leerer Text = in Ordnung. Verboten ist, was Export oder Tabellenformeln stören würde.
+// Leerer Text = in Ordnung. Verboten ist, was CSV-Dateien oder Tabellenformeln stören würde.
 function katNamePruefen(name,ausser){
  if(!name)return "Bitte einen Namen eingeben.";
  if(/[;*?~|<>"\n\t]/.test(name)||/^[=+\-@']/.test(name))return "Bitte ohne die Zeichen ; * ? ~ | < > \" und nicht mit = + - @ ' am Anfang.";
@@ -243,58 +238,27 @@ function speichern(){
  if(!$("datum").value){alert("Bitte Datum eingeben");return;}
  if(isNaN(b)||b<=0){alert("Bitte gültigen Betrag eingeben");return;}
  daten.push({id:neueId(),datum:$("datum").value,
-  beschr:$("beschr").value.trim(),kat:$("kat").value,monat:$("monat").value,betrag:b,exportiert:false});
+  beschr:$("beschr").value.trim(),kat:$("kat").value,monat:$("monat").value,betrag:b});
  localStorage.setItem("hb_letzteKat",$("kat").value);
  if($("beschr").value.trim()){vorschlMerken($("beschr").value.trim(),$("kat").value,new Date().toISOString());localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));}
  sichern();$("betrag").value="";$("beschr").value="";anzeigen();googleAbgleich();
 }
 function loeschen(id){
- const b=daten.find(d=>d.id===id);if(!b)return;
- const war=b.exportiert||b.ausDatei; // steht vermutlich schon im Finanzplan
- if(!confirm(war?"Buchung löschen? Nach dem nächsten Export wird sie auch aus der Excel-Tabelle entfernt.":"Buchung löschen?"))return;
- if(war){geloescht.push({id,exportiert:false});geloeschtSichern();}
+ if(!confirm("Buchung löschen?"))return;
  daten=daten.filter(d=>d.id!==id);sichern();anzeigen();googleAbgleich();
 }
 function anzeigen(){
- const neu=daten.filter(d=>!d.exportiert).length;
- const weg=geloescht.filter(g=>!g.exportiert).length;
- $("info").textContent=neu+" neue Buchung(en)"+(weg?" und "+weg+" Löschung(en)":"")+" noch nicht exportiert, insgesamt "+daten.length+" gespeichert. App-Version 7.";
+ $("info").textContent=daten.length+" Buchung(en) gespeichert. App-Version 8.";
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
- const alt=new Set(s.filter(d=>d.exportiert).slice(10));
- $("liste").innerHTML=s.filter(d=>!alt.has(d)).map(zeile).join("")||"<p>Noch keine Buchungen.</p>";
- $("listeAlt").innerHTML=[...alt].map(zeile).join("");
- $("aeltere").hidden=!alt.size;
- $("aeltere").firstElementChild.textContent="Ältere Buchungen ("+alt.size+")";
+ $("liste").innerHTML=s.slice(0,10).map(zeile).join("")||"<p>Noch keine Buchungen.</p>";
+ const alt=s.slice(10);
+ $("listeAlt").innerHTML=alt.map(zeile).join("");
+ $("aeltere").hidden=!alt.length;
+ $("aeltere").firstElementChild.textContent="Ältere Buchungen ("+alt.length+")";
 }
-function zeile(d){return `<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"} ${d.exportiert?"":'<span class="new">neu</span>'}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div>${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')">✕</button></div></div>`;}
-// Löschzeilen haben absichtlich nur zwei Felder: Ein älteres Makro im Finanzplan überspringt sie.
-const LOESCHZEILE="LOESCHEN;";
-async function dateiTeilen(liste,weg){
- if(!liste.length&&!weg.length){alert("Keine Buchungen zum Exportieren.");return false;}
- const zeilen=["ID;Datum;Beschreibung;Kategorie;Monat;Betrag"].concat(liste.map(d=>[d.id,datumDE(d.datum),(d.beschr||"").replace(/;/g,","),d.kat,d.monat,d.betrag.toFixed(2).replace(".",",")].join(";")),weg.map(g=>LOESCHZEILE+g.id));
- const name="Buchungen_"+heute()+"_"+new Date().getHours()+"-"+String(new Date().getMinutes()).padStart(2,"0")+".csv";
- const datei=new File(["\ufeff"+zeilen.join("\r\n")],name,{type:"text/csv"});
- try{
-  if(navigator.canShare&&navigator.canShare({files:[datei]})){await navigator.share({files:[datei],title:name});return true;}
- }catch(e){if(e.name==="AbortError")return false;}
- const a=document.createElement("a");a.href=URL.createObjectURL(datei);a.download=name;a.click();return true;
-}
-async function exportieren(){
- const neu=daten.filter(d=>!d.exportiert),weg=geloescht.filter(g=>!g.exportiert);
- if(await dateiTeilen(neu,weg)){
-  neu.forEach(d=>d.exportiert=true);weg.forEach(g=>g.exportiert=true);
-  // Während des Teilens gelöscht: ist jetzt in der Datei, muss also auch als Löschung gemeldet werden
-  neu.filter(d=>!daten.includes(d)).forEach(d=>geloescht.push({id:d.id,exportiert:false}));
-  sichern();geloeschtSichern();anzeigen();
- }
-}
-async function alleExport(){
- const alle=[...daten];
- // Auch "neue" Buchungen stehen jetzt in einer Datei: Werden sie später gelöscht, muss der Finanzplan es erfahren
- if(await dateiTeilen(alle,geloescht)){alle.forEach(d=>d.ausDatei=true);sichern();}
-}
-// --- CSV-Dateien einlesen: eigene Export-Dateien, Tabellen aus Excel oder Google, Kontoauszüge ---
+function zeile(d){return `<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div>${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')">✕</button></div></div>`;}
+// --- CSV-Dateien einlesen: Export-Dateien der App bis Version 7, Tabellen aus Excel oder Google, Kontoauszüge ---
 function csvText(puffer){
  try{return new TextDecoder("utf-8",{fatal:true}).decode(puffer);}
  catch{return new TextDecoder("windows-1252").decode(puffer);} // so speichert Excel "CSV (Trennzeichen-getrennt)"
@@ -358,13 +322,12 @@ function inhaltsId(text){
 // Liefert null, wenn Datum und Betrag nicht zu finden sind. kat bleibt null, wenn die Datei keine Kategorie nennt.
 function dateiLesen(text){
  text=text.replace(/^\ufeff/,"");
- const eigene=text.startsWith("ID;Datum;Beschreibung;Kategorie;Monat;Betrag");
  let zeilen,kopf;
  for(const t of [";","\t",","]){zeilen=csvZerlegen(text,t);if((kopf=csvKopf(zeilen)))break;}
  if(!kopf)return null;
  const {sp}=kopf,liste=[],zaehler={};let fehler=0;
  for(const z of zeilen.slice(kopf.zeile+1)){
-  if(z[0]==="LOESCHEN")continue;
+  if(z[0]==="LOESCHEN")continue; // Löschzeile aus einer Export-Datei
   const f=n=>sp[n]===undefined?"":z[sp[n]]||"";
   const datum=datumLesen(f("datum")),betrag=betragLesen(f("betrag"));
   if(!datum||!betrag){fehler++;continue;}
@@ -374,16 +337,12 @@ function dateiLesen(text){
   const id=/^[a-z0-9]+$/.test(f("id"))?f("id"):inhaltsId(inhalt+"|"+zaehler[inhalt]);
   liste.push({id,datum,beschr:f("beschr"),kat:f("kat")?katNeu(f("kat")):null,monat,betrag:Math.abs(betrag),minus:betrag<0});
  }
- return {liste,fehler,eigene};
+ return {liste,fehler};
 }
-function importUebernehmen(liste,eigene){
+function importUebernehmen(liste){
  const bekannt=new Set(daten.map(d=>d.id));
  const neu=liste.filter(d=>!bekannt.has(d.id)&&bekannt.add(d.id));
- // Zurückgeholte Buchungen: offene Löschung aufheben; ist sie schon gemeldet, braucht die Buchung eine neue ID
- neu.forEach(d=>{const g=geloescht.find(g=>g.id===d.id);if(!g)return;if(g.exportiert)d.id=neueId();else geloescht=geloescht.filter(x=>x!==g);});
- geloeschtSichern();
- // Buchungen aus fremden Dateien gehen nicht in den Excel-Export: Sie stammen oft selbst aus der Excel-Tabelle und stünden dort doppelt
- neu.forEach(({minus,...d})=>{daten.push({...d,exportiert:!eigene,ausDatei:true});if(d.beschr)vorschlMerken(d.beschr,d.kat,d.datum);});
+ neu.forEach(({minus,...d})=>{daten.push(d);if(d.beschr)vorschlMerken(d.beschr,d.kat,d.datum);});
  localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
  sichern();anzeigen();
  return neu.length;
@@ -436,7 +395,7 @@ function importZeigen(){
    else d.kat=ziel[d.kat]??katFinden(d.kat).name;
   });
   katSichern();gruppenAuswahl($("kat"),$("kat").value);
-  const n=importUebernehmen(neu,importDaten.eigene);
+  const n=importUebernehmen(neu);
   $("importDialog").close();importDaten=null;googleAbgleich();
   alert(n+" Buchung(en) importiert, "+(liste.length-n)+" waren schon vorhanden.");
  };
