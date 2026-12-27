@@ -248,7 +248,7 @@ function loeschen(id){
  daten=daten.filter(d=>d.id!==id);sichern();anzeigen();googleAbgleich();
 }
 function anzeigen(){
- $("info").textContent=daten.length+" Buchung(en) gespeichert. App-Version 8.";
+ $("info").textContent=daten.length+" Buchung(en) gespeichert. App-Version 9.";
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
  $("liste").innerHTML=s.slice(0,10).map(zeile).join("")||"<p>Noch keine Buchungen.</p>";
