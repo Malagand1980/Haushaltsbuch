@@ -1,71 +1,132 @@
 <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#17202b"><meta name="color-scheme" content="dark"><title>Haushaltsbuch</title>
+<meta name="theme-color" content="#0b151e"><meta name="color-scheme" content="dark"><title>Haushaltsbuch</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/app-192.png">
 <link rel="apple-touch-icon" href="icons/app-apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Haushaltsbuch">
 <style>
-:root{color-scheme:dark;--grund:#12151a;--karte:#1d2229;--feld:#151a20;--rand:#48525f;--linie:#2e353f;--text:#e6e9ee;--leise:#a9b3c0;--blau:#90caf9;--rot:#ff8a80}
-body{font-family:system-ui,sans-serif;margin:0;background:var(--grund);color:var(--text)}
-header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:#17202b;color:#fff;padding:14px 16px;font-size:20px;font-weight:600;border-bottom:1px solid var(--linie)}
-header small{font-size:13px;font-weight:400;color:#7d8996;white-space:nowrap}
-.card{background:var(--karte);margin:12px;padding:14px;border-radius:12px;border:1px solid var(--linie)}
-label{display:block;font-size:13px;color:var(--leise);margin-top:10px}
-input,select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--rand);border-radius:8px;margin-top:4px;background:var(--feld);color:var(--text)}
+:root{color-scheme:dark;--grund:#020a10;--karte:#0c1822;--rand:#ffffff38;--linie:#ffffff24;--text:#f2f6f8;--leise:#a9b7c0;--blau:#6cb2f7;--gruen:#4fd1a5;--rot:#ff8a80;
+--hoehe:62px; /* gemeinsame Höhe aller Felder und Knöpfe */
+--glas:linear-gradient(118deg,transparent 69.8%,#ffffff17 70%,#ffffff08 100%),linear-gradient(#ffffff14,transparent 45%),linear-gradient(100deg,#1e2935,#1a323b 60%,#17383c)}
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0 auto;max-width:640px;background:var(--grund);color:var(--text)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(90% 60% at 100% 65%,#00262c,transparent),var(--grund)}
+svg{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;font-size:clamp(20px,6.2vw,25px);font-weight:700;border-bottom:1px solid var(--linie)}
+header span{display:flex;align-items:center;gap:10px}header svg{color:var(--gruen);filter:drop-shadow(0 0 6px #4fd1a580)}
+header small{font-size:13px;font-weight:400;color:#8c99a3;white-space:nowrap}
+.card{background:linear-gradient(115deg,#0d1721,#071a23 55%,#03262b);margin:14px 12px;padding:16px 14px;border-radius:14px;border:1px solid var(--linie)}
+.card>b{display:block;font-size:19px}
+label{display:block;font-size:15px;color:var(--leise);margin-top:14px}
+input,select{width:100%;height:var(--hoehe);font:600 20px system-ui,sans-serif;padding:0 14px;border:1px solid var(--rand);border-radius:12px;margin:6px 0 0;background:var(--glas);color:var(--text)}
+select{-webkit-appearance:none;appearance:none;padding-right:46px;text-overflow:ellipsis;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c5d0d6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 14px center/22px no-repeat,var(--glas)}
+#katGruppe,#katNeuGruppe{font-size:17px;padding-right:40px}
+option,optgroup{background:#14222c;color:var(--text)}
 /* iPhone: Datumsfeld sonst breiter als die Karte und mittig beschriftet */
-input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:44px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;line-height:calc(var(--hoehe) - 2px)}
 input::-webkit-date-and-time-value{text-align:left;margin:0}
-input::placeholder{color:#8a95a3}
-button{font-size:17px;padding:12px;border:0;border-radius:8px;width:100%;margin-top:14px;color:#fff;background:#2e7d32}
-button.blue{background:#1565c0}button.grey{background:#465160}
-.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--linie);font-size:15px}
-.row small{color:var(--leise);display:block}
-.del{background:none;color:var(--rot);width:auto;margin:0;padding:4px 8px;font-size:18px}
-#info{font-size:14px;color:var(--leise)}
-.link{background:none;color:var(--blau);width:auto;margin:6px 0 0;padding:6px 0;font-size:15px}
-dialog{width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);box-sizing:border-box;padding:16px;border:1px solid var(--linie);border-radius:12px;background:var(--karte);color:var(--text);overflow-y:auto}
-dialog::backdrop{background:#000a}
-dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0;color:var(--blau)}dialog p{font-size:14px;color:var(--leise);margin:6px 0}
-.row .name{flex:1;overflow-wrap:anywhere}.row .akt{color:var(--blau);font-size:15px}
-#gText{font-size:14px;color:var(--leise);margin-top:6px}#gLink{display:block;margin-top:10px;color:var(--blau)}#gLink[hidden]{display:none}
-.fuss{text-align:center;font-size:13px}.fuss a{color:var(--leise)}
+input::-webkit-calendar-picker-indicator{opacity:0;width:30px;height:30px;cursor:pointer}
+input::placeholder{color:#93a1ab;opacity:1}
+:focus-visible{outline:2px solid var(--gruen);outline-offset:2px}
+/* Lichtkanten oben und unten */
+.licht{position:relative}
+.licht::before,.licht::after{content:"";position:absolute;z-index:1;height:7px;width:46%;pointer-events:none;background:radial-gradient(50% 50%,#ffffffb0,#ffffff30 35%,transparent)}
+.licht::before{top:-3px;left:6%}.licht::after{bottom:-3px;right:5%}
+.feld{margin-top:6px}.feld input,.feld select{margin:0}
+.feld>svg{position:absolute;z-index:1;top:calc(var(--hoehe)/2);transform:translateY(-50%);left:14px;font-size:19px;color:#b9c6cd;pointer-events:none}
+.feld>svg+input,.feld>svg+select{padding-left:48px}.feld>svg.rechts{left:auto;right:16px}
+#betrag,#euroZeichen{font-size:30px;font-weight:700;color:var(--gruen)}#betrag::placeholder{color:var(--gruen);opacity:.75}
+#euroZeichen{position:absolute;inset:0;padding:0 15px;line-height:var(--hoehe);white-space:pre;overflow:hidden;pointer-events:none}#euroZeichen span{visibility:hidden}
+button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:var(--hoehe);font:700 20px system-ui,sans-serif;padding:8px 12px;border:1px solid #ffffff40;border-radius:12px;width:100%;margin-top:18px;color:#fff;text-shadow:0 1px 3px #0009;background:linear-gradient(100deg,#14b887,#049a4c);box-shadow:0 0 16px #06bb5e59;cursor:pointer}
+button.grey{font-weight:600;text-shadow:none;border-color:var(--rand);box-shadow:none;background:var(--glas)}
+button .schein{width:44px;height:40px}@media(max-width:350px){button .schein{width:33px;height:30px}}
+button .wolke{width:34px;height:34px}button span small{display:block;font-size:14px;font-weight:400;line-height:1.2;color:#c3d0d6}
+#gJetzt{line-height:1.15;padding-block:4px;text-align:left}
+button.rot{background:linear-gradient(100deg,#c8443c,#9c2720);box-shadow:none}
+/* Von Google abmelden: roter Knopf unter einem Glasdeckel, den man zur Seite schiebt */
+.schutz{display:flex;flex-direction:row-reverse;align-items:center;gap:14px;margin-top:22px}.schutz:has(#gAus[hidden]){display:none}
+.schutz small{flex:1;font-size:14px;line-height:1.35;color:var(--leise)}
+.mulde{position:relative;overflow:hidden;flex:none;width:174px;padding:6px;border-radius:11px;border:1px solid #000;background:repeating-linear-gradient(-45deg,#c99a17 0 8px,#17181a 8px 16px)}
+.mulde #gAus{margin:0;height:46px;min-height:0;border:1px solid #4a0d0a;border-radius:7px;padding:0 34px;font-size:14px;line-height:1.2;background:radial-gradient(120% 140% at 50% 0,#c9463c,#96201a 55%,#6b110c);box-shadow:inset 0 2px 3px #ffffff59,inset 0 -5px 8px #0006}
+#gDeckel{position:absolute;inset:2px;display:flex;align-items:center;padding-left:8px;border-radius:9px;border:1px solid #ffffffa6;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;transition:transform .28s cubic-bezier(.3,1.3,.6,1);
+background:linear-gradient(112deg,transparent 24%,#ffffff6b 25% 33%,transparent 34% 38%,#ffffff40 39% 42%,transparent 43%),linear-gradient(#ffffff61,#cfe9f52b 45%,#cfe9f547);box-shadow:inset 0 0 14px #ffffff59,0 3px 10px #000a}
+#gDeckel svg{box-sizing:content-box;padding:10px 2px;border-radius:5px;font-size:20px;color:#10202a;background:#eef8fcd9;stroke-width:2.4}
+#gDeckel.zieht{transition:none;cursor:grabbing}#gDeckel.zieht svg,#gDeckel[aria-expanded=true] svg{background:#fff}
+#gDeckel[aria-expanded=true]{transform:translateX(calc(100% - 42px))}#gDeckel[aria-expanded=true] svg{transform:scaleX(-1)}
+#gDeckel.wackelt{animation:wackeln .45s}@keyframes wackeln{30%{transform:translateX(26px)}60%{transform:translateX(0)}80%{transform:translateX(9px)}}
+@media(prefers-reduced-motion:reduce){#gDeckel{transition:none;animation:none!important}}
+button:active{filter:brightness(1.2)}button:disabled{opacity:.5}
+[hidden]{display:none!important}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 4px 10px 12px;margin-top:9px;border:1px solid var(--linie);border-radius:11px;background:var(--glas);font-size:18px;font-weight:600;overflow-wrap:anywhere}
+.row small{color:var(--leise);display:block;font-size:14px;font-weight:400;margin-top:2px}
+.row .wert{display:flex;align-items:center;white-space:nowrap}
+.del{background:none;border:0;box-shadow:none;text-shadow:none;color:var(--rot);width:auto;min-width:44px;min-height:44px;margin:0;padding:4px 8px;font-size:18px;font-weight:400}
+.link{background:none;border:0;box-shadow:none;text-shadow:none;color:var(--blau);width:auto;min-height:44px;margin:4px 0 0;padding:0;font-size:17px;font-weight:400;gap:7px}
+.link+label{margin-top:4px}
+dialog{width:min(600px,calc(100% - 12px));max-width:none;max-height:calc(100% - 24px);padding:16px;border:1px solid var(--rand);border-radius:14px;background:var(--karte);color:var(--text);overflow-y:auto}
+dialog::backdrop{background:#000b}
+dialog h2{font-size:21px;margin:0 0 6px}dialog h3{font-size:15px;margin:20px 0 0;color:var(--blau)}dialog p{font-size:15px;color:var(--leise);margin:6px 0}
+dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .akt{color:var(--blau)}
+#gText,#info{display:inline-block;font-size:15px;line-height:1.4;color:var(--leise);margin-top:8px;padding:4px 9px;border:1px solid var(--linie);border-radius:7px;background:#ffffff0a;overflow-wrap:anywhere}
+#gText.ok{color:#6fdcae;border-color:#1c6b50;background:#0a4a3680}
+#gLink{display:flex;align-items:center;gap:7px;width:max-content;min-height:44px;margin-top:4px;color:var(--blau);font-size:17px;text-decoration:none}
+#gLink+button{margin-top:6px}
+.import{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}.import #info{margin:0;flex:0 1 auto;max-width:max(120px,100% - 188px)}
+.import .licht{flex:none;width:174px;margin-left:auto}.import button{flex-direction:column;gap:6px;min-height:112px;margin:0;font-size:16px;line-height:1.25}.import button svg{font-size:22px}
+#gespeichert{position:fixed;z-index:20;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:560px;margin:auto;padding:16px;border:1px solid #2fbf8a;border-radius:12px;background:#0a4a36;color:#d8fbec;box-shadow:0 6px 20px #000c;font-size:18px;font-weight:600;text-align:center;overflow-wrap:anywhere;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;pointer-events:none}
+#neu{position:fixed;z-index:30;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));max-width:600px;margin:auto;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border:1px solid #5aa9f0;border-radius:14px;background:#12344f;color:#eaf5ff;box-shadow:0 8px 24px #000d;font-size:17px;font-weight:600;line-height:1.35}
+#neu span{flex:1}#neu button{width:auto;min-height:48px;margin:0;padding:8px 16px;font-size:17px}
+#gespeichert small{display:block;margin-top:6px;font-size:16px;font-weight:400}
+#gespeichert.an{opacity:1;visibility:visible}
+.fuss{text-align:center;font-size:14px;margin:18px 0 28px}.fuss a{color:var(--leise)}
+#katHinzu{position:relative;z-index:3}
+#katOk{color:#6fdcae;font-size:16px;margin:12px 0 0}#katOk:empty{display:none}
+#katFertig{position:sticky;top:-16px;z-index:2;padding:16px 0 12px;background:var(--karte)}#katFertig button{margin:0} /* bleibt beim Scrollen der Liste oben stehen */
+#altHinweis{color:var(--leise);font-size:14px;margin:12px 0 0}
 .fehler{color:var(--rot)!important}
-#aeltere summary{padding:14px 0 6px;color:var(--blau);font-size:15px;cursor:pointer}
-.ac{position:relative}
-#vorschlagBox{position:absolute;left:0;right:0;top:100%;z-index:10;background:#262d36;border:1px solid var(--rand);border-radius:8px;margin-top:2px;box-shadow:0 4px 12px #0009;max-height:240px;overflow-y:auto;display:none}
-#vorschlagBox div{padding:12px 10px;font-size:17px;border-bottom:1px solid var(--linie);cursor:pointer}
+#loeschText{font-size:18px!important;font-weight:600;color:var(--text)!important}
+.monat>summary{padding:14px 12px!important;margin-top:9px;border:1px solid var(--linie);border-radius:11px;color:var(--text)!important}.monat>summary small{color:var(--leise);font-size:14px;margin-left:6px}
+#aeltere summary{padding:18px 0 8px;color:var(--blau);font-size:17px;cursor:pointer}
+#vorschlagBox{position:absolute;left:0;right:0;top:100%;z-index:10;background:#14222c;border:1px solid var(--rand);border-radius:12px;margin-top:4px;box-shadow:0 6px 18px #000c;max-height:280px;overflow-y:auto;display:none}
+#vorschlagBox div{padding:15px 14px;font-size:18px;border-bottom:1px solid var(--linie);cursor:pointer}
 #vorschlagBox div:last-child{border-bottom:0}
-#vorschlagBox div.aktiv,#vorschlagBox div:active{background:#24415f}
-#vorschlagBox small{color:var(--leise);font-size:13px;margin-left:6px}
+#vorschlagBox div.aktiv,#vorschlagBox div:active{background:#1d4a4c}
+#vorschlagBox small{color:var(--leise);font-size:14px;margin-left:6px}
 </style></head><body>
-<header><span>Haushaltsbuch</span><small>© Marcel Diez</small></header>
+<header><span><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="15" cy="6" rx="6" ry="2.6"/><path d="M9 6v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6V6M21 10v4c0 1.4-2.7 2.6-6 2.6"/><ellipse cx="9" cy="14" rx="6" ry="2.6"/><path d="M3 14v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6v-4"/></svg>Haushaltsbuch</span><small>© Marcel Diez</small></header>
 <div class="card">
-<label>Datum</label><input type="date" id="datum">
-<label>Beschreibung</label>
-<div class="ac"><input id="beschr" placeholder="z. B. LIDL" autocomplete="off" autocapitalize="sentences">
+<b>Buchung eintragen</b>
+<label for="datum">Datum</label><div class="feld licht"><input type="date" id="datum"><svg viewBox="0 0 24 24" aria-hidden="true" class="rechts"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></div>
+<label for="beschr">Beschreibung</label>
+<div class="feld licht"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M10 20v-5h4v5"/></svg><input id="beschr" placeholder="z. B. LIDL" autocomplete="off" autocapitalize="sentences">
 <div id="vorschlagBox"></div></div>
-<label>Kategorie</label><select id="kat"></select>
-<button class="link" onclick="katDialogOeffnen()">Kategorien bearbeiten</button>
-<label>Monat (automatisch, änderbar)</label><select id="monat"></select>
-<label>Betrag in €</label><input id="betrag" inputmode="decimal" placeholder="0,00">
-<button onclick="speichern()">Buchung speichern</button>
+<label for="kat">Kategorie</label><div class="feld licht"><svg id="katSymbol" viewBox="0 0 24 24" aria-hidden="true"></svg><select id="kat"></select></div>
+<button class="link" onclick="katDialogOeffnen()">Kategorien bearbeiten<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button>
+<label for="monat">Monat (automatisch, änderbar)</label><div class="feld licht"><select id="monat"></select></div>
+<label for="betrag">Betrag in €</label><div class="feld licht"><input id="betrag" inputmode="decimal" placeholder="0,00 €" autocomplete="off"><div id="euroZeichen" aria-hidden="true" hidden><span></span> €</div></div>
+<button onclick="speichern()"><svg class="schein" viewBox="0 0 44 40" aria-hidden="true"><rect x="13" y="9" width="28" height="29" rx="3" fill="#f4fbf8" stroke="#fff"/><path d="M14 27h26M14 32.5h26M23 20v17M32 20v17" stroke="#8fb5a8" stroke-width="1.3"/><g transform="rotate(-5 17 15)"><rect x="2" y="6" width="31" height="18" rx="3" fill="#7fe3b4" stroke="#04603c" stroke-width="2"/><circle cx="17.5" cy="15" r="6.3" fill="#c9f7e0" stroke="none"/><path d="M20 12.7c-.5-.9-1.4-1.3-2.5-1.3-1.4 0-2.5.6-2.5 1.8 0 2.5 5 1.2 5 3.7 0 1.2-1.1 1.8-2.5 1.8-1.1 0-2-.4-2.5-1.3M17.5 9.7v10.6" stroke="#04603c" stroke-width="1.6"/><path d="M6.5 15h.01M28.5 15h.01" stroke="#04603c" stroke-width="2.5"/></g><path d="M31 11l3-4" stroke="#04603c" stroke-width="2"/><circle cx="35" cy="6" r="4.6" fill="#067a4b" stroke="#034a2d"/><circle cx="33.7" cy="4.6" r="1.1" fill="#8fe8c0" stroke="none"/></svg>Buchung speichern</button>
 </div>
 <div class="card" id="gKarte" hidden>
 <b>Google-Tabelle</b>
 <div id="gText" aria-live="polite"></div>
 <button id="gAn">Mit Google anmelden</button>
-<a id="gLink" target="_blank" rel="noopener" hidden>Tabelle öffnen</a>
-<button class="grey" id="gJetzt" hidden>Jetzt übertragen</button>
-<button class="link" id="gAus" hidden>Von Google abmelden</button>
+<a id="gLink" target="_blank" rel="noopener" hidden>Tabelle öffnen<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M9 6h9v9"/></svg></a>
+<button class="grey licht" id="gJetzt" hidden><svg class="wolke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18H6.5a4.5 4.5 0 0 1-.6-8.96 6.3 6.3 0 0 1 12.1 1.2A3.9 3.9 0 0 1 17.5 18H16M12 21v-9M8.8 14.7 12 11.5l3.2 3.2"/></svg><span>Jetzt übertragen<small>Google Drive</small></span></button>
+<div class="schutz"><div class="mulde">
+<button class="rot" id="gAus" inert hidden>Von Google abmelden</button>
+<div id="gDeckel" role="button" tabindex="0" aria-expanded="false" aria-label="Schutzdeckel über „Von Google abmelden“ öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 6 6-6 6M12 6l6 6-6 6"/></svg></div>
+</div><small id="gDeckelText">Zum Abmelden den Glasdeckel nach rechts schieben.</small></div>
 </div>
 <div class="card">
-<div id="info"></div>
-<button class="grey" onclick="$('importDatei').click()">Buchungen aus Datei importieren (CSV)</button>
+<div class="import"><div id="info"></div>
+<div class="licht"><button class="grey" onclick="$('importDatei').click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M4 14v6h16v-6"/></svg>Buchungen aus Datei importieren (CSV)</button></div></div>
 <input type="file" id="importDatei" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden>
 </div>
 <div class="card"><b>Letzte Buchungen</b><div id="liste"></div>
-<details id="aeltere" hidden><summary></summary><div id="listeAlt"></div></details></div>
+<details id="aeltere" hidden><summary></summary><div id="listeAlt"></div></details><p id="altHinweis" hidden></p></div>
+<div id="gespeichert" role="status"><span></span><small></small></div>
+<div id="neu" role="status" hidden><span></span><button></button></div>
 <p class="fuss"><a href="datenschutz.html">Datenschutz</a></p>
 <dialog id="katDialog">
 <h2>Kategorien</h2>
@@ -74,9 +135,26 @@ dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0
 <label for="katName">Name</label><input id="katName" maxlength="40" autocomplete="off">
 <label for="katGruppe">Gruppe</label><select id="katGruppe"></select>
 <p class="fehler" id="katFehler" role="alert"></p>
-<button onclick="katHinzufuegen()">Kategorie hinzufügen</button>
+<button id="katHinzu" onclick="katHinzufuegen()">Kategorie hinzufügen</button>
+<p id="katOk" role="status"></p>
+<div id="katFertig"><button class="grey" onclick="$('katDialog').close()">Fertig</button></div>
 <div id="katListe"></div>
-<button class="grey" onclick="$('katDialog').close()">Fertig</button>
+</dialog>
+<dialog id="katAendern">
+<h2>Kategorie bearbeiten</h2>
+<label for="katNeuName">Name</label><input id="katNeuName" maxlength="40" autocomplete="off">
+<label for="katNeuGruppe">Gruppe</label><select id="katNeuGruppe"></select>
+<p>Beides gilt auch für Buchungen, die du schon eingetragen hast.</p>
+<p class="fehler" id="katNeuFehler" role="alert"></p>
+<button id="katNeuSpeichern">Speichern</button>
+<button class="grey" onclick="$('katAendern').close()">Abbrechen</button>
+</dialog>
+<dialog id="loeschDialog">
+<h2>Buchung löschen?</h2>
+<p id="loeschText"></p>
+<p id="loeschHinweis"></p>
+<button class="rot" id="loeschJa">Löschen</button>
+<button class="grey" onclick="$('loeschDialog').close()">Behalten</button>
 </dialog>
 <dialog id="gDialog">
 <h2>Mit Google anmelden</h2>
@@ -92,7 +170,9 @@ dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0
 <button class="grey" onclick="$('importDialog').close()">Abbrechen</button>
 </dialog>
 <script>
+const VERSION=12.0; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0
 const GRUPPEN=["Einnahmen","Fixkosten","Variable Kosten","Nur ausgelegt"]; // gleiche Namen wie im Blatt "Einstellungen" der Google-Tabelle
+const gruppenName=g=>g==="Nur ausgelegt"?"Zählt nicht als Ausgabe (Bargeld abgehoben)":g; // so heißt die Gruppe in der App
 const START_KATEGORIEN={"Einnahmen":["Gehalt","Nebenjob","Kapitalerträge","Sonstige Einnahmen"],
 "Fixkosten":["Miete / Wohnen","Nebenkosten","Versicherungen","Internet & Mobilfunk","Abonnements"],
 "Variable Kosten":["Lebensmittel","Haushalt","Drogerie","Auto / Transport","Freizeit & Hobbys","Restaurants & Lieferdienste","Kleidung","Gesundheit","Geschenke","Sparen","Bargeld abgehoben","Sonstige Ausgaben"]};
@@ -101,6 +181,28 @@ const BISHERIGE_KATEGORIEN={"Einnahmen":["Hauptjob Lohn","Nebenjob Lohn","von Ta
 "Fixkosten":["Miete / Wohnen","Nebenkosten (ING)","Versicherungen","Unterhaltszahlung","Internet & Mobilfunk","Abonnements"],
 "Variable Kosten":["Lebensmittel","Haushalt","Drogerieartikel","Amazon Bestellungen","Sparen Tagesgeld/TradeRepublic","Zigaretten/Kaffee to go","Auto / Transport / Sprit","Geldstrafen/Bußgelder","Bargeld abgehoben","Freizeit & Hobbys","Restaurants & Lieferdienste","Shopping & Kleidung","Unvorhergesehenes","Taschengeld Kinder","Geschenke","Glücksspiel","Online-Porto"],
 "Nur ausgelegt":["für Automat Geschäft"]};
+// Symbol vor der Kategorie: Es gilt der erste passende Name, sonst das Symbol der Gruppe
+const SYMBOLE={
+korb:'<path d="M3 10h18l-2 10H5zM7 10l4-6M17 10l-4-6M9.5 13.5v3M14.5 13.5v3"/>',
+haus:'<path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-6h4v6"/>',
+muenzen:'<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+auto:'<path d="M3 17v-4l2.5-6h13L21 13v4zM3 13h18M6 17v2.5M18 17v2.5M6.5 15h1.5M16 15h1.5"/>',
+geschenk:'<path d="M4 12v8h16v-8M3 8h18v4H3zM12 8v12M12 8C8 8 7 3.5 9.5 3.5S12 8 12 8s0-4.5 2.5-4.5S16 8 12 8"/>',
+besteck:'<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-2.5 1-3.5 4-3.5 7.5H17"/>',
+herz:'<path d="M12 20S3.5 15 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 6-8.5 11-8.5 11z"/>',
+schild:'<path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM8.5 12l2.5 2.5 4.5-5"/>',
+handy:'<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',
+kleidung:'<path d="M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
+schein:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.7"/>',
+wechsel:'<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>',
+etikett:'<path d="M3.5 12.5V4h8.5l8.5 8.5-8 8zM8 8.5h.01"/>'};
+const SYMBOL_NAMEN=[[/miete|wohn|nebenkosten|strom|heizung/i,"haus"],[/versicherung/i,"schild"],[/internet|mobilfunk|handy|telefon|abo/i,"handy"],[/lebensmittel|haushalt|drogerie|einkauf/i,"korb"],[/\bauto\b|transport|sprit|tank/i,"auto"],[/restaurant|liefer|essen/i,"besteck"],[/kleidung/i,"kleidung"],[/gesund|arzt|apotheke/i,"herz"],[/geschenk/i,"geschenk"],[/bargeld|taschengeld|sparen|unterhalt/i,"schein"]];
+const SYMBOL_GRUPPEN={"Einnahmen":"muenzen","Fixkosten":"haus","Variable Kosten":"etikett","Nur ausgelegt":"wechsel"};
+function katSymbol(){
+ const k=katFinden($("kat").value);
+ const passt=k&&k.gruppe!=="Einnahmen"&&k.gruppe!=="Nur ausgelegt"&&SYMBOL_NAMEN.find(([r])=>r.test(k.name));
+ $("katSymbol").innerHTML=SYMBOLE[passt?passt[1]:SYMBOL_GRUPPEN[k?.gruppe]||"etikett"];
+}
 function neueId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 let kategorien=JSON.parse(localStorage.getItem("hb_kategorien")||"null"); // [{id,name,gruppe,aktiv}]
 function katSichern(){localStorage.setItem("hb_kategorien",JSON.stringify(kategorien));}
@@ -120,17 +222,30 @@ let daten=JSON.parse(localStorage.getItem("hb_daten")||"[]");
 const $=id=>document.getElementById(id);
 function gruppenAuswahl(sel,wert){
  sel.replaceChildren(...GRUPPEN.map(g=>{
-  const og=document.createElement("optgroup");og.label=g;
+  const og=document.createElement("optgroup");og.label=gruppenName(g);
   og.append(...kategorien.filter(k=>k.aktiv&&k.gruppe===g).map(k=>new Option(k.name,k.name)));return og;
  }).filter(og=>og.children.length));
  if(wert&&kategorien.some(k=>k.aktiv&&k.name===wert))sel.value=wert;
+ if(sel===$("kat"))katSymbol();
 }
 MONATE.forEach(m=>$("monat").add(new Option(m,m)));
 function heute(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function monatSetzen(){const m=parseInt($("datum").value.slice(5,7));if(m)$("monat").value=MONATE[m-1];}
-$("datum").value=heute();monatSetzen();
+let vorgabe=heute(); // von der App eingesetztes Datum
+$("datum").value=vorgabe;monatSetzen();
+// Blieb die App über Mitternacht offen, das Datum nachziehen, außer es wurde von Hand geändert
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden||vorgabe===heute())return;
+ if($("datum").value===vorgabe){$("datum").value=heute();monatSetzen();}
+ vorgabe=heute();
+});
 $("datum").addEventListener("change",monatSetzen);
+$("kat").addEventListener("change",katSymbol);
 gruppenAuswahl($("kat"),katNeu(localStorage.getItem("hb_letzteKat")||"Lebensmittel"));
+// Mit Google-Tabelle bleiben nur das laufende und das vorige Jahr in der App (siehe google.js)
+const abJahresanfang=()=>(new Date().getFullYear()-1)+"-01-01";
+// Selbst gelöschte Buchungen aus früheren Jahren, die beim nächsten Übertragen auch aus der Tabelle sollen
+const altGeloescht=()=>JSON.parse(localStorage.getItem("hb_altGeloescht")||"[]");
 function sichern(){localStorage.setItem("hb_daten",JSON.stringify(daten));}
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 // Gespeicherte Buchungen auf die neuen Kategorienamen umstellen
@@ -167,11 +282,28 @@ function vorschlZeigen(){
 function vorschlWaehlen(i){
  const v=treffer[i];if(!v)return;
  $("beschr").value=v.text;
- if(v.kat&&katFinden(v.kat)?.aktiv)$("kat").value=v.kat;
+ if(v.kat&&katFinden(v.kat)?.aktiv){$("kat").value=v.kat;katSymbol();}
+ katVorher=null;
  $("vorschlagBox").style.display="none";treffer=[];
  $("betrag").focus();
 }
-$("beschr").addEventListener("input",vorschlZeigen);
+// Auch ohne Antippen: Steht eine bekannte Beschreibung ganz da, kommt die zuletzt dafür benutzte Kategorie,
+// bei einer neuen Beschreibung „Sonstige Ausgaben“. Von Hand gewählte Kategorien bleiben.
+let katHand=false,katVorher=null; // katVorher: Auswahl vor dem Tippen, kommt beim Leeren des Feldes zurück
+$("kat").addEventListener("change",()=>{katHand=true;katVorher=null;});
+// Heißt sie in einer Liste anders, zählt die umbenannte (hb_sonstige) oder eine mit ähnlichem Namen
+function katSonstige(){
+ const id=localStorage.getItem("hb_sonstige");
+ return [katFinden("Sonstige Ausgaben"),kategorien.find(k=>k.id===id),katFinden("Sonstiges"),katFinden("Unvorhergesehenes")].find(k=>k?.aktiv);
+}
+function katAusBeschr(){
+ if(katHand)return;
+ const text=$("beschr").value.trim().toLowerCase(),bekannt=text&&katFinden(vorschl[text]?.kat),vorher=katVorher??$("kat").value;
+ const neu=!text?vorher:bekannt?.aktiv?bekannt.name:katSonstige()?.name??vorher;
+ katVorher=text?vorher:null;
+ if(katFinden(neu)?.aktiv){$("kat").value=neu;katSymbol();}
+}
+$("beschr").addEventListener("input",()=>{vorschlZeigen();katAusBeschr();});
 $("beschr").addEventListener("focus",vorschlZeigen);
 $("beschr").addEventListener("blur",()=>setTimeout(()=>{if(document.activeElement!==$("beschr"))$("vorschlagBox").style.display="none";},150));
 $("vorschlagBox").addEventListener("mousedown",e=>e.preventDefault());
@@ -196,38 +328,48 @@ function katNamePruefen(name,ausser){
  if(k&&k!==ausser)return k.aktiv?"Diese Kategorie gibt es schon.":"Diese Kategorie wurde entfernt. Du kannst sie ganz unten wieder aufnehmen.";
  return "";
 }
+const gruppenOptionen=()=>GRUPPEN.map(g=>new Option(gruppenName(g),g));
 function katZeigen(){
  const zeile=(k,knoepfe)=>`<div class="row"><span class="name">${esc(k.name)}</span><span>${knoepfe}</span></div>`;
  $("katListe").innerHTML=GRUPPEN.map(g=>{
   const l=kategorien.filter(k=>k.aktiv&&k.gruppe===g);
-  return l.length?`<h3>${g}</h3>`+l.map(k=>zeile(k,`<button class="del akt" onclick="katUmbenennen('${k.id}')" aria-label="${esc(k.name)} umbenennen">Umbenennen</button><button class="del" onclick="katEntfernen('${k.id}')" aria-label="${esc(k.name)} entfernen">✕</button>`)).join(""):"";
+  return l.length?`<h3>${gruppenName(g)}</h3>`+l.map(k=>zeile(k,`<button class="del akt" onclick="katBearbeiten('${k.id}')" aria-label="${esc(k.name)} bearbeiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button><button class="del" onclick="katEntfernen('${k.id}')" aria-label="${esc(k.name)} entfernen">✕</button>`)).join(""):"";
  }).join("");
  const weg=kategorien.filter(k=>!k.aktiv);
  if(weg.length)$("katListe").innerHTML+="<h3>Entfernt</h3>"+weg.map(k=>zeile(k,`<button class="del akt" onclick="katZurueck('${k.id}')">Wieder aufnehmen</button>`)).join("");
 }
 function katGeaendert(){katSichern();gruppenAuswahl($("kat"),$("kat").value);katZeigen();anzeigen();googleAbgleich();}
 function katDialogOeffnen(){
- if(!$("katGruppe").options.length)GRUPPEN.forEach(g=>$("katGruppe").add(new Option(g==="Nur ausgelegt"?"Nur ausgelegt (zählt nicht als Ausgabe)":g,g)));
- $("katGruppe").value="Variable Kosten";$("katName").value="";$("katFehler").textContent="";
+ if(!$("katGruppe").options.length)$("katGruppe").append(...gruppenOptionen());
+ $("katGruppe").value="Variable Kosten";$("katName").value="";$("katFehler").textContent=$("katOk").textContent="";
  katZeigen();$("katDialog").showModal();$("katDialog").scrollTop=0;
 }
 function katHinzufuegen(){
  const name=$("katName").value.trim(),fehler=katNamePruefen(name);
- $("katFehler").textContent=fehler;if(fehler)return;
+ $("katFehler").textContent=fehler;$("katOk").textContent="";if(fehler)return;
  kategorien.push({id:neueId(),name,gruppe:$("katGruppe").value,aktiv:true});
- $("katName").value="";katGeaendert();
+ $("katName").value="";katGeaendert();$("katOk").textContent="✓ „"+name+"“ ist hinzugefügt.";
 }
-function katUmbenennen(id){
+function katBearbeiten(id){
  const k=kategorien.find(k=>k.id===id);
- const name=(prompt("Neuer Name für „"+k.name+"“. Auch die Buchungen in der App bekommen ihn.",k.name)||"").trim();
- if(!name||name===k.name)return;
- const fehler=name.length>40?"Der Name darf höchstens 40 Zeichen haben.":katNamePruefen(name,k);
- if(fehler){alert(fehler);return;}
- const alt=k.name,gewaehlt=$("kat").value;k.name=name;
- daten.forEach(d=>{if(d.kat===alt)d.kat=name;});sichern();
- Object.values(vorschl).forEach(v=>{if(v.kat===alt)v.kat=name;});localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
- if(localStorage.getItem("hb_letzteKat")===alt)localStorage.setItem("hb_letzteKat",name);
- katGeaendert();if(gewaehlt===alt)$("kat").value=name;
+ if(!$("katNeuGruppe").options.length)$("katNeuGruppe").append(...gruppenOptionen());
+ $("katNeuName").value=k.name;$("katNeuGruppe").value=k.gruppe;$("katNeuFehler").textContent="";
+ $("katNeuSpeichern").onclick=()=>{
+  const name=$("katNeuName").value.trim(),fehler=name===k.name?"":katNamePruefen(name,k);
+  $("katNeuFehler").textContent=fehler;if(fehler)return;
+  const alt=k.name,gewaehlt=$("kat").value,geaendert=name!==alt||$("katNeuGruppe").value!==k.gruppe;
+  k.gruppe=$("katNeuGruppe").value;
+  if(name!==alt){
+   if(k===katSonstige())localStorage.setItem("hb_sonstige",k.id);
+   k.name=name;
+   daten.forEach(d=>{if(d.kat===alt)d.kat=name;});sichern();
+   Object.values(vorschl).forEach(v=>{if(v.kat===alt)v.kat=name;});localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
+   if(localStorage.getItem("hb_letzteKat")===alt)localStorage.setItem("hb_letzteKat",name);
+  }
+  $("katAendern").close();
+  if(geaendert){katGeaendert();if(gewaehlt===alt){$("kat").value=name;katSymbol();}}
+ };
+ $("katAendern").showModal();
 }
 function katEntfernen(id){
  const k=kategorien.find(k=>k.id===id);
@@ -236,6 +378,27 @@ function katEntfernen(id){
  k.aktiv=false;katGeaendert();
 }
 function katZurueck(id){kategorien.find(k=>k.id===id).aktiv=true;katGeaendert();}
+// Setzt das €-Zeichen direkt hinter den eingetippten Betrag
+function euroZeigen(){
+ const t=$("betrag").value;
+ $("euroZeichen").hidden=!t;$("euroZeichen").firstElementChild.textContent=t;
+}
+$("betrag").addEventListener("input",euroZeigen);
+// Rechnet wie das Blatt "Monatsbudget" der Google-Tabelle: Jahr aus dem Datum, Monat aus dem Feld "Monat",
+// nur Fixkosten und variable Kosten, also ohne Einnahmen und ohne "Nur ausgelegt"
+function ausgabenImMonat(jahr,monat){
+ return daten.filter(d=>d.datum.startsWith(jahr)&&d.monat===monat&&["Fixkosten","Variable Kosten"].includes(katFinden(d.kat)?.gruppe)).reduce((s,d)=>s+d.betrag,0);
+}
+let gespeichertZeit;
+function gespeichertZeigen(d){
+ document.activeElement?.blur(); // Tastatur schließen, sonst verdeckt sie auf dem iPhone die Meldung
+ const [box,info]=$("gespeichert").children,jahr=d.datum.slice(0,4),summe=euro(ausgabenImMonat(jahr,d.monat));
+ const diesen=jahr===heute().slice(0,4)&&d.monat===MON[+heute().slice(5,7)-1];
+ box.textContent="✓ Gespeichert: "+(d.beschr||d.kat)+", "+euro(d.betrag);
+ info.textContent=d.datum<abJahresanfang()&&!$("gJetzt").hidden?"Buchungen vor "+abJahresanfang().slice(0,4)+" stehen nach dem Übertragen nur in deiner Google-Tabelle.":diesen?"Du hast diesen Monat "+summe+" ausgegeben.":"Du hast im "+d.monat+" "+jahr+" "+summe+" ausgegeben.";
+ $("gespeichert").classList.add("an");
+ clearTimeout(gespeichertZeit);gespeichertZeit=setTimeout(()=>$("gespeichert").classList.remove("an"),6000);
+}
 function speichern(){
  const b=parseFloat($("betrag").value.replace(/\./g,"").replace(",","."));
  if(!$("datum").value){alert("Bitte Datum eingeben");return;}
@@ -244,23 +407,36 @@ function speichern(){
   beschr:$("beschr").value.trim(),kat:$("kat").value,monat:$("monat").value,betrag:b});
  localStorage.setItem("hb_letzteKat",$("kat").value);
  if($("beschr").value.trim()){vorschlMerken($("beschr").value.trim(),$("kat").value,new Date().toISOString());localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));}
- sichern();$("betrag").value="";$("beschr").value="";anzeigen();googleAbgleich();
+ sichern();$("betrag").value="";euroZeigen();$("beschr").value="";katHand=false;katVorher=null;anzeigen();gespeichertZeigen(daten.at(-1));googleAbgleich();
 }
 function loeschen(id){
- if(!confirm("Buchung löschen?"))return;
- daten=daten.filter(d=>d.id!==id);sichern();anzeigen();googleAbgleich();
+ const d=daten.find(d=>d.id===id);if(!d)return;
+ $("loeschText").textContent=(d.beschr||d.kat)+", "+euro(d.betrag)+", "+datumDE(d.datum);
+ $("loeschHinweis").textContent=$("gJetzt").hidden?"Sie ist danach endgültig weg.":"Sie verschwindet dann auch aus deiner Google-Tabelle und zählt nicht mehr mit.";
+ $("loeschJa").onclick=()=>{$("loeschDialog").close();if(d.datum<abJahresanfang())localStorage.setItem("hb_altGeloescht",JSON.stringify([...altGeloescht(),id]));daten=daten.filter(d=>d.id!==id);sichern();anzeigen();googleAbgleich();};
+ $("loeschDialog").showModal();
 }
 function anzeigen(){
- $("info").textContent=daten.length+" Buchung(en) gespeichert. App-Version 11.";
+ $("info").textContent=daten.length+" Buchung(en) gespeichert · Version\u00a0"+VERSION.toFixed(1);
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
  $("liste").innerHTML=s.slice(0,10).map(zeile).join("")||"<p>Noch keine Buchungen.</p>";
  const alt=s.slice(10);
- $("listeAlt").innerHTML=alt.map(zeile).join("");
+ // Nach Monaten zusammengeklappt; die Zeilen entstehen erst beim Aufklappen, damit auch sehr viele Buchungen flott bleiben
+ const monate=new Map();
+ for(const d of alt){const m=d.datum.slice(0,7);if(!monate.has(m))monate.set(m,[]);monate.get(m).push(d);}
+ const offen=new Set([...document.querySelectorAll("#listeAlt details[open]")].map(e=>e.dataset.monat));
+ $("listeAlt").replaceChildren(...[...monate].map(([m,liste])=>{
+  const el=document.createElement("details");el.className="monat";el.dataset.monat=m;
+  el.innerHTML=`<summary>${MON[+m.slice(5)-1]} ${m.slice(0,4)}<small>${liste.length} Buchung${liste.length===1?"":"en"}</small></summary><div></div>`;
+  const fuellen=()=>{if(el.open&&!el.lastElementChild.innerHTML)el.lastElementChild.innerHTML=liste.map(zeile).join("");};
+  el.addEventListener("toggle",fuellen);if(offen.has(m)){el.open=true;fuellen();}
+  return el;
+ }));
  $("aeltere").hidden=!alt.length;
  $("aeltere").firstElementChild.textContent="Ältere Buchungen ("+alt.length+")";
 }
-function zeile(d){return `<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div>${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')">✕</button></div></div>`;}
+function zeile(d){return `<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div class="wert">${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')" aria-label="Buchung löschen">✕</button></div></div>`;}
 // --- CSV-Dateien einlesen: Export-Dateien der App bis Version 7, Tabellen aus Excel oder Google, Kontoauszüge ---
 function csvText(puffer){
  try{return new TextDecoder("utf-8",{fatal:true}).decode(puffer);}
@@ -377,7 +553,7 @@ function importZeigen(){
  fremd.forEach((k,i)=>{
   const sel=$("imp"+i),plus=hatMinus&&neu.filter(d=>d.kat===k).every(d=>!d.minus);
   gruppenAuswahl(sel);
-  const og=document.createElement("optgroup");og.label="Neu anlegen unter";og.append(...GRUPPEN.map(g=>new Option(g,"+"+g)));sel.prepend(og);
+  const og=document.createElement("optgroup");og.label="Neu anlegen unter";og.append(...GRUPPEN.map(g=>new Option(gruppenName(g),"+"+g)));sel.prepend(og);
   sel.value=plus?"+Einnahmen":"+Variable Kosten";
  });
  const erste=g=>kategorien.find(k=>k.aktiv&&k.gruppe===g&&/sonstig|unvorher/i.test(k.name))?.name||kategorien.find(k=>k.aktiv&&k.gruppe===g)?.name;
@@ -405,7 +581,52 @@ function importZeigen(){
  $("importDialog").showModal();
 }
 anzeigen();
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(e=>console.warn("Offline-Speicher nicht verfügbar:",e));
+// --- Glasdeckel über „Von Google abmelden“ ---
+{const deckel=$("gDeckel");let start=null,weg=0,zeit;
+const istOffen=()=>deckel.getAttribute("aria-expanded")==="true";
+const stellen=auf=>{
+ deckel.setAttribute("aria-expanded",auf);$("gAus").inert=!auf;clearTimeout(zeit);
+ $("gDeckelText").textContent=auf?"Der Deckel schließt sich gleich wieder.":"Zum Abmelden den Glasdeckel nach rechts schieben.";
+ if(auf)zeit=setTimeout(()=>stellen(false),8000);
+};
+const breite=()=>deckel.offsetWidth-42;
+deckel.addEventListener("pointerdown",e=>{start=e.clientX;weg=0;deckel.setPointerCapture(e.pointerId);deckel.classList.remove("wackelt");});
+deckel.addEventListener("pointermove",e=>{
+ if(start===null)return;
+ weg=e.clientX-start;deckel.classList.add("zieht");
+ deckel.style.transform="translateX("+Math.max(0,Math.min(breite(),(istOffen()?breite():0)+weg))+"px)";
+});
+const los=abgebrochen=>{
+ if(start===null)return;
+ start=null;deckel.classList.remove("zieht");deckel.style.transform="";
+ if(!abgebrochen&&Math.abs(weg)>=8)stellen(istOffen()?weg>-breite()*.3:weg>breite()*.45);
+ else if(!abgebrochen&&istOffen())stellen(false);
+ else if(!abgebrochen){void deckel.offsetWidth;deckel.classList.add("wackelt");} // nur angetippt: zeigen, dass man schieben muss
+};
+deckel.addEventListener("pointerup",()=>los(false));deckel.addEventListener("pointercancel",()=>los(true));
+deckel.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();stellen(!istOffen());}});
+$("gAus").addEventListener("click",()=>stellen(false));}
+// --- Meldung bei neuer Version ---
+function neuMelden(text,knopf,aktion){
+ $("neu").firstElementChild.textContent=text;$("neu").lastElementChild.textContent=knopf;
+ $("neu").lastElementChild.onclick=aktion;$("neu").hidden=false;
+}
+// Erster Start nach einem Update. Wer die App gerade erst bekommen hat, sieht nichts.
+const versionMerken=()=>{localStorage.setItem("hb_version",VERSION);$("neu").hidden=true;};
+if(+localStorage.getItem("hb_version")!==VERSION){
+ if(localStorage.getItem("hb_version")||daten.length)neuMelden("Eine neue Version wurde von Marcel hochgeladen. Du nutzt jetzt Version "+VERSION.toFixed(1)+".","OK",versionMerken);
+ else versionMerken();
+}
+if("serviceWorker" in navigator){
+ // Neue Version, während die App noch offen ist oder im Hintergrund war
+ navigator.serviceWorker.addEventListener("controllerchange",async()=>{
+  const da=Math.max(0,...(await caches.keys()).map(n=>+/^haushaltsbuch-v(\d+(?:\.\d)?)$/.exec(n)?.[1]||0));
+  if(da>VERSION)neuMelden("Eine neue Version wurde von Marcel hochgeladen.","Jetzt laden",()=>{localStorage.setItem("hb_version",da);location.reload();});
+ });
+ navigator.serviceWorker.register("sw.js").then(reg=>{
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{});}); // ohne Netz einfach beim nächsten Mal
+ }).catch(e=>console.warn("Offline-Speicher nicht verfügbar:",e));
+}
 </script>
 <script src="google.js"></script>
 </body></html>
