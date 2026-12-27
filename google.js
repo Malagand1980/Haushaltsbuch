@@ -1,0 +1,228 @@
+/* Abgleich mit einer Google-Tabelle im eigenen Google-Konto der jeweiligen Person.
+   - Berechtigung nur „drive.file“: Die App sieht ausschließlich Dateien, die sie selbst angelegt hat. Es gibt keinen Server dazwischen.
+   - localStorage bleibt der Arbeitsstand. G.done merkt sich den zuletzt abgeglichenen Stand je Buchung, G.kat je Kategorie.
+     Daran erkennt die App, ob etwas in der App oder in der Tabelle geändert wurde. Bei beidem gewinnt die App.
+   - Der Zugang von Google gilt eine Stunde und wird nicht gespeichert. Danach holt ihn die App beim nächsten Fingertipp neu
+     (z. B. „Buchung speichern“), denn ohne Fingertipp blockiert der Browser das Google-Fenster.
+   Die Client-ID ist nicht geheim, der Clientschlüssel gehört nicht hierher. */
+const GOOGLE_CLIENT_ID="721643156378-j3krrvj10tq1qcsl3ru1ujbip3qnmr8e.apps.googleusercontent.com";
+
+(()=>{
+const SCOPE="https://www.googleapis.com/auth/drive.file";
+const DRIVE="https://www.googleapis.com/drive/v3/files",SHEETS="https://sheets.googleapis.com/v4/spreadsheets/";
+// Feste Blatt-IDs aus vorlage.json. So findet die App die Blätter auch, wenn jemand sie umbenennt.
+const DASHBOARD=101,BUDGET=102,BUCHUNGEN=11909977,EINSTELLUNGEN=104,KAT_PLATZ=100;
+const G=Object.assign({an:false,mail:"",datei:"",done:{},kat:{},fertig:false},JSON.parse(localStorage.getItem("hb_google")||"null"));
+let token=null,ablauf=0,laeuft=false,nochmal=false,abgemeldet=0;
+const merken=()=>localStorage.setItem("hb_google",JSON.stringify(G));
+const fehler=(code,text)=>Object.assign(new Error(text||code),{code});
+
+// --- Anmeldung ---
+function bibliothek(){
+ if(window.google?.accounts?.oauth2)return;
+ $("gis")?.remove();
+ const s=document.createElement("script");s.id="gis";s.src="https://accounts.google.com/gsi/client";s.async=true;document.head.append(s);
+}
+// Muss ohne Umweg aus einem Fingertipp heraus aufgerufen werden
+function anmelden(){
+ if(token&&Date.now()<ablauf)return Promise.resolve();
+ return new Promise((ok,nein)=>{
+  if(!window.google?.accounts?.oauth2){bibliothek();nein(fehler(navigator.onLine?"bibliothek":"netz"));return;}
+  google.accounts.oauth2.initTokenClient({
+   client_id:GOOGLE_CLIENT_ID,scope:SCOPE,prompt:"",login_hint:G.mail||undefined,
+   callback:r=>{
+    if(r.error||!r.access_token){nein(fehler("abgelehnt"));return;}
+    if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE)){nein(fehler("recht"));return;}
+    token=r.access_token;ablauf=Date.now()+(r.expires_in-60)*1000;ok();
+   },
+   error_callback:e=>nein(fehler(e?.type==="popup_failed_to_open"?"popup":"abgelehnt"))
+  }).requestAccessToken();
+ });
+}
+
+// --- Google-Schnittstellen ---
+async function api(methode,url,daten){
+ let a;
+ try{a=await fetch(url,{method:methode,headers:{Authorization:"Bearer "+token,...(daten&&{"Content-Type":"application/json"})},body:daten&&JSON.stringify(daten)});}
+ catch{throw fehler("netz");}
+ if(a.ok)return a.json();
+ if(a.status===401){token=null;throw fehler("abgelaufen");}
+ if(a.status===404)throw fehler("fehlt");
+ const text=await a.json().then(r=>r.error.message,()=>"");
+ throw fehler("google",a.status+(text?": "+text.slice(0,120):""));
+}
+const umbauen=anfragen=>api("POST",SHEETS+G.datei+":batchUpdate",{requests:anfragen});
+async function blaetter(){
+ const r=await api("GET",SHEETS+G.datei+"?fields=sheets(properties(sheetId,title,gridProperties.rowCount),charts.chartId)");
+ return new Map(r.sheets.map(s=>[s.properties.sheetId,{...s.properties,diagramme:s.charts?.length||0}]));
+}
+// Nimmt die gemerkte Tabelle, sonst eine früher angelegte (neues Handy), sonst entsteht eine neue
+async function tabelleFinden(){
+ if(G.datei){
+  const da=await api("GET",DRIVE+"/"+G.datei+"?fields=trashed").then(d=>!d.trashed,e=>{if(e.code==="fehlt")return false;throw e;});
+  if(da)return;
+ }
+ const suche="trashed=false and appProperties has { key='haushaltsbuch' and value='1' }";
+ const r=await api("GET",DRIVE+"?orderBy=createdTime&fields=files(id)&q="+encodeURIComponent(suche));
+ const d=r.files[0]||await api("POST",DRIVE+"?fields=id",{name:"Haushaltsbuch",mimeType:"application/vnd.google-apps.spreadsheet",appProperties:{haushaltsbuch:"1"}});
+ G.datei=d.id;G.done={};G.kat={};G.fertig=false;merken();
+}
+// Füllt eine leere Datei mit den Blättern aus vorlage.json. Google führt das ganz oder gar nicht aus.
+const vorlage=()=>fetch("vorlage.json").then(a=>{if(!a.ok)throw fehler("netz");return a.json();},()=>{throw fehler("netz");});
+async function vorlageEinrichten(alt){
+ const v=await vorlage();
+ // Zuerst die Sprache, denn davon hängt ab, wie Google die Formeln liest
+ await umbauen([{updateSpreadsheetProperties:{properties:v.tabelle.properties,fields:"locale,timeZone"}}]);
+ await umbauen([
+  ...v.tabelle.sheets.map(s=>({addSheet:{properties:s.properties}})),
+  ...[...alt.keys()].map(sheetId=>({deleteSheet:{sheetId}})),
+  ...v.anfragen,
+  zellen(DASHBOARD,1,9,[[new Date().getFullYear()]])
+ ]);
+}
+const wert=w=>w===""||w==null?{}:{userEnteredValue:typeof w==="number"?{numberValue:w}:{stringValue:String(w)}};
+const zellen=(sheetId,rowIndex,columnIndex,zeilen)=>({updateCells:{start:{sheetId,rowIndex,columnIndex},fields:"userEnteredValue",rows:zeilen.map(z=>({values:z.map(wert)}))}});
+
+// --- Umrechnen zwischen App und Tabelle ---
+const seriell=d=>{const [j,m,t]=d.split("-").map(Number);return Math.round((Date.UTC(j,m-1,t)-Date.UTC(1899,11,30))/864e5);};
+const ausSeriell=n=>new Date(Date.UTC(1899,11,30)+Math.floor(n)*864e5).toISOString().slice(0,10);
+const alsZeile=d=>[seriell(d.datum),d.beschr,d.kat,d.monat,d.betrag,d.id];
+const stand=d=>JSON.stringify([d.datum,d.beschr,d.kat,d.monat,d.betrag]);
+// null, solange in der Zeile noch etwas Nötiges fehlt
+function ausZeile(z){
+ const [tag,beschr,kat,monat,betrag,id]=z;
+ if(typeof tag!=="number"||tag<1||tag>2e5||typeof betrag!=="number"||!(betrag>0)||!String(kat).trim())return null;
+ const datum=ausSeriell(tag);
+ return {id:String(id).trim(),datum,beschr:String(beschr).trim(),kat:String(kat).trim(),monat:MON.includes(monat)?monat:MON[+datum.slice(5,7)-1],betrag:Math.round(betrag*100)/100};
+}
+
+// Gleicht die Kategorien ab. Ergebnis: neuer Inhalt für Einstellungen!B6:D105 und Umbenennungen [alt, neu]
+function kategorienAbgleichen(zeilen){
+ const tab=zeilen.filter(z=>String(z[0]||"").trim()).map(z=>({name:String(z[0]).trim(),gruppe:GRUPPEN.includes(z[1])?z[1]:"Variable Kosten",aktiv:z[2]!=="nein"}));
+ const suche=name=>tab.find(t=>t.name.toLowerCase()===name.toLowerCase());
+ const umbenannt=[];
+ // Neues Handy ohne Buchungen: die Kategorien aus der Tabelle statt der Startliste nehmen
+ if(tab.length&&!daten.length&&!Object.keys(G.kat).length)kategorien=[];
+ for(const k of kategorien){
+  const vor=G.kat[k.id];
+  if(vor&&vor.name!==k.name){const t=suche(vor.name);umbenannt.push([vor.name,k.name]);if(t&&!suche(k.name))t.name=k.name;}
+  const t=suche(k.name);
+  if(!t){tab.push({name:k.name,gruppe:k.gruppe,aktiv:k.aktiv});continue;}
+  t.name=k.name;
+  for(const f of ["gruppe","aktiv"]){if(vor&&vor[f]===k[f])k[f]=t[f];else t[f]=k[f];} // in der App unverändert: Tabelle gilt
+ }
+ for(const t of tab)if(!katFinden(t.name))kategorien.push({id:neueId(),...t});
+ if(tab.length>KAT_PLATZ)throw fehler("google","In die Tabelle passen höchstens "+KAT_PLATZ+" Kategorien");
+ return {inhalt:Array.from({length:KAT_PLATZ},(_,i)=>tab[i]?[tab[i].name,tab[i].gruppe,tab[i].aktiv?"ja":"nein"]:["","",""]),umbenannt};
+}
+// Gleicht die Buchungen ab. Ergebnis: neuer Inhalt für Buchungen!A2:F
+function buchungenAbgleichen(alt,umbenannt){
+ const inApp=new Map(daten.map(d=>[d.id,d])),gesehen=new Set(),zeilen=[];
+ for(let z of alt){
+  const neuerName=umbenannt.find(u=>u[0]===z[2]);
+  if(neuerName)z=z.with(2,neuerName[1]);
+  let id=String(z[5]).trim();const t=ausZeile(z),d=inApp.get(id);
+  if(id&&gesehen.has(id)&&t){id="";z=z.with(5,"");t.id="";} // kopierte Zeile: eigene Buchung
+  if(d&&!gesehen.has(id)){
+   if(t&&G.done[id]===stand(d)&&stand(t)!==stand(d)&&!neuerName)Object.assign(d,t); // nur in der Tabelle geändert
+   else if(G.done[id]!==stand(d)&&(!t||stand(t)!==stand(d)))z=alsZeile(d);
+  }
+  else if(id&&G.done[id])continue; // in der App gelöscht
+  else if(t){ // steht nur in der Tabelle: von einem anderen Gerät oder von Hand eingetragen
+   if(!id){id=t.id=neueId();z=z.with(5,id);}
+   daten.push({...t,exportiert:true,ausDatei:true});
+  }
+  if(id)gesehen.add(id);
+  zeilen.push(z);
+ }
+ for(const d of inApp.values())if(!gesehen.has(d.id)&&G.done[d.id]!==stand(d))zeilen.push(alsZeile(d));
+ return zeilen;
+}
+
+// --- Übertragen ---
+async function abgleichen(){
+ await tabelleFinden();
+ let b=await blaetter();
+ if(!b.has(BUCHUNGEN)&&!b.has(EINSTELLUNGEN)){await vorlageEinrichten(b);b=await blaetter();}
+ if(!b.has(BUCHUNGEN)||!b.has(EINSTELLUNGEN))throw fehler("google","In der Tabelle fehlt das Blatt „Buchungen“ oder „Einstellungen“");
+ // Diagramme erst in einem eigenen Schritt: Zusammen mit neuen Zellen angelegt, verlieren sie bei Google Farben und Achsentitel
+ if(!G.fertig&&b.has(DASHBOARD)){
+  if(!b.get(DASHBOARD).diagramme)await umbauen((await vorlage()).diagramme);
+  G.fertig=true;merken();
+ }
+ const name=id=>"'"+b.get(id).title.replaceAll("'","''")+"'!";
+ const bereiche=[name(EINSTELLUNGEN)+"B6:D105",name(BUCHUNGEN)+"A2:F",...(b.has(DASHBOARD)?[name(DASHBOARD)+"J2"]:[])];
+ const r=await api("GET",SHEETS+G.datei+"/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&"+bereiche.map(x=>"ranges="+encodeURIComponent(x)).join("&"));
+ const [katAlt,buchAlt,jahr]=r.valueRanges.map(v=>v.values||[]);
+ const auffuellen=(z,n)=>Array.from({length:n},(_,i)=>z[i]??"");
+ const alt=buchAlt.map(z=>auffuellen(z,6));while(alt.length&&alt.at(-1).every(w=>w===""))alt.pop();
+
+ // Ab hier bis zum Absenden ohne Pause, damit keine Eingabe dazwischenkommt
+ const {inhalt,umbenannt}=kategorienAbgleichen(katAlt);
+ const neu=buchungenAbgleichen(alt,umbenannt),an=[];
+ katSichern();sichern();gruppenAuswahl($("kat"),$("kat").value);anzeigen();
+ const gleich=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+ if(!gleich(inhalt,Array.from({length:KAT_PLATZ},(_,i)=>auffuellen(katAlt[i]||[],3))))an.push(zellen(EINSTELLUNGEN,5,1,inhalt));
+ const laenge=Math.max(alt.length,neu.length),leer=auffuellen([],6),platz=b.get(BUCHUNGEN).gridProperties.rowCount;
+ if(laenge+1>platz)an.push({appendDimension:{sheetId:BUCHUNGEN,dimension:"ROWS",length:laenge+1-platz+1000}});
+ for(let i=0;i<laenge;i++){
+  if(gleich(alt[i]||leer,neu[i]||leer))continue;
+  const von=i;while(i<laenge&&!gleich(alt[i]||leer,neu[i]||leer))i++;
+  an.push(zellen(BUCHUNGEN,von+1,0,Array.from({length:i-von},(_,n)=>neu[von+n]||leer)));
+ }
+ const titel="Monatsbudget "+jahr?.[0]?.[0];
+ if(jahr?.[0]?.[0]&&b.get(BUDGET)?.title.startsWith("Monatsbudget")&&b.get(BUDGET).title!==titel)an.push({updateSheetProperties:{properties:{sheetId:BUDGET,title:titel},fields:"title"}});
+ const done=Object.fromEntries(daten.map(d=>[d.id,stand(d)]));
+ const kat=Object.fromEntries(kategorien.map(({id,name,gruppe,aktiv})=>[id,{name,gruppe,aktiv}]));
+ if(an.length)await umbauen(an);
+ G.done=done;G.kat=kat;merken();
+}
+async function uebertragen(){
+ if(laeuft){nochmal=true;return;}
+ laeuft=true;const nr=abgemeldet;let f;
+ try{do{nochmal=false;melden("Wird in deine Google-Tabelle übertragen …");await abgleichen();}while(nochmal&&nr===abgemeldet);}
+ catch(e){f=e;if(!e.code)console.error(e);}
+ laeuft=false;zeigen(f);
+}
+googleAbgleich=()=>{if(G.an)anmelden().then(uebertragen).catch(zeigen);};
+
+// --- Anzeige ---
+const melden=t=>{$("gText").textContent=t;};
+const GRUND={bibliothek:"Google ist noch nicht geladen. Bitte gleich noch einmal antippen.",
+ popup:"Der Browser hat das Google-Fenster blockiert. Bitte Pop-ups für diese Seite erlauben.",
+ abgelehnt:"Die Google-Anmeldung wurde abgebrochen.",
+ recht:"Ohne das Häkchen für Google Drive kann die App keine Tabelle anlegen. Bitte noch einmal anmelden und das Häkchen setzen.",
+ abgelaufen:"Die Anmeldung ist abgelaufen. Bitte „Jetzt übertragen“ antippen.",
+ netz:"Keine Verbindung zu Google."};
+function offen(){
+ const da=new Set(daten.map(d=>d.id));
+ return daten.filter(d=>G.done[d.id]!==stand(d)).length+Object.keys(G.done).filter(id=>!da.has(id)).length;
+}
+function zeigen(e){
+ $("gKarte").hidden=false;$("gAn").hidden=G.an;$("gJetzt").hidden=$("gAus").hidden=!G.an;
+ $("gLink").hidden=!(G.an&&G.datei);if(G.datei)$("gLink").href="https://docs.google.com/spreadsheets/d/"+encodeURIComponent(G.datei)+"/edit";
+ const grund=e?(GRUND[e.code]||"Google meldet einen Fehler"+(e.message?" ("+e.message+")":"")+".")+" ":"";
+ if(!G.an){melden(grund+"Deine Buchungen liegen nur auf diesem Gerät. Melde dich mit Google an, dann stehen sie automatisch auch in einer Tabelle in deinem eigenen Google Drive.");return;}
+ const n=offen();
+ melden(grund||n?grund+(n?n+(n===1?" Änderung ist":" Änderungen sind")+" noch nicht in der Google-Tabelle.":""):"✓ Alles ist in deiner Google-Tabelle"+(G.mail?" ("+G.mail+")":"")+".");
+}
+$("gAn").onclick=()=>{bibliothek();$("gDialog").showModal();}; // erst jetzt laden: Wer Google nicht nutzt, hat keinen Kontakt zu Google
+$("gWeiter").onclick=()=>{
+ $("gDialog").close();
+ anmelden().then(async()=>{
+  melden("Angemeldet, einen Moment …");
+  const mail=(await api("GET","https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)")).user.emailAddress||"";
+  if(G.mail&&G.mail!==mail)Object.assign(G,{datei:"",done:{},kat:{}}); // anderes Konto, andere Tabelle
+  G.mail=mail;G.an=true;merken();
+  await uebertragen();
+ }).catch(zeigen);
+};
+$("gJetzt").onclick=googleAbgleich;
+$("gAus").onclick=()=>{
+ if(!confirm("Von Google abmelden? Neue Buchungen bleiben dann nur auf diesem Gerät. Die Tabelle und die Buchungen in der App bleiben erhalten."))return;
+ // Tabelle und Stand bleiben gemerkt, damit beim nächsten Anmelden auch zwischenzeitliche Löschungen ankommen
+ token=null;abgemeldet++;G.an=false;merken();zeigen();
+};
+if(G.an)bibliothek();
+zeigen();
+})();
