@@ -1,7 +1,7 @@
 // Zwischengespeichert werden nur die App-Dateien. Die Buchungen liegen im localStorage und sind davon unberührt.
 const PREFIX = "haushaltsbuch-";
-const CACHE = PREFIX + "v6";
-const DATEIEN = ["./", "manifest.webmanifest", "icons/app-192.png", "icons/app-512.png", "icons/app-maskable-512.png", "icons/app-apple-180.png"];
+const CACHE = PREFIX + "v7";
+const DATEIEN = ["./", "google.js", "vorlage.json", "datenschutz.html", "manifest.webmanifest", "icons/app-192.png", "icons/app-512.png", "icons/app-maskable-512.png", "icons/app-apple-180.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN.map(d => new Request(d, {cache: "reload"})))).then(() => self.skipWaiting()));
@@ -16,7 +16,8 @@ self.addEventListener("activate", e => {
 // Erst Netz, damit neue Versionen sofort ankommen; ohne (oder bei sehr langsamem) Netz aus dem Speicher.
 async function laden(req) {
   const cache = await caches.open(CACHE);
-  const schluessel = req.mode === "navigate" ? "./" : req;
+  const pfad = new URL(req.url).pathname;
+  const schluessel = pfad.endsWith("/") || pfad.endsWith("/index.html") ? "./" : req;
   // "no-cache": beim Server nachfragen, sonst liefert der Browser-Speicher bis zu 10 Minuten lang die alte Version
   const netz = fetch(req, {cache: "no-cache"}).then(async antwort => {
     if (antwort.ok) await cache.put(schluessel, antwort.clone());

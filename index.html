@@ -25,6 +25,8 @@ dialog{width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);box-sizin
 dialog::backdrop{background:#000a}
 dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0;color:var(--blau)}dialog p{font-size:14px;color:var(--leise);margin:6px 0}
 .row .name{flex:1;overflow-wrap:anywhere}.row .akt{color:var(--blau);font-size:15px}
+#gText{font-size:14px;color:var(--leise);margin-top:6px}#gLink{display:block;margin-top:10px;color:var(--blau)}#gLink[hidden]{display:none}
+.fuss{text-align:center;font-size:13px}.fuss a{color:var(--leise)}
 .fehler{color:var(--rot)!important}
 #aeltere summary{padding:14px 0 6px;color:var(--blau);font-size:15px;cursor:pointer}
 .ac{position:relative}
@@ -46,6 +48,14 @@ dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0
 <label>Betrag in €</label><input id="betrag" inputmode="decimal" placeholder="0,00">
 <button onclick="speichern()">Buchung speichern</button>
 </div>
+<div class="card" id="gKarte" hidden>
+<b>Google-Tabelle</b>
+<div id="gText" aria-live="polite"></div>
+<button id="gAn">Mit Google anmelden</button>
+<a id="gLink" target="_blank" rel="noopener" hidden>Tabelle öffnen</a>
+<button class="grey" id="gJetzt" hidden>Jetzt übertragen</button>
+<button class="link" id="gAus" hidden>Von Google abmelden</button>
+</div>
 <div class="card">
 <div id="info"></div>
 <button class="blue" onclick="exportieren()">Neue Buchungen exportieren</button>
@@ -55,6 +65,7 @@ dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0
 </div>
 <div class="card"><b>Letzte Buchungen</b><div id="liste"></div>
 <details id="aeltere" hidden><summary></summary><div id="listeAlt"></div></details></div>
+<p class="fuss"><a href="datenschutz.html">Datenschutz</a></p>
 <dialog id="katDialog">
 <h2>Kategorien</h2>
 <p>Entfernte Kategorien verschwinden aus der Auswahl. Bereits eingetragene Buchungen behalten sie.</p>
@@ -65,6 +76,13 @@ dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0
 <button onclick="katHinzufuegen()">Kategorie hinzufügen</button>
 <div id="katListe"></div>
 <button class="grey" onclick="$('katDialog').close()">Fertig</button>
+</dialog>
+<dialog id="gDialog">
+<h2>Mit Google anmelden</h2>
+<p>Die App legt in deinem Google Drive eine Tabelle an und trägt deine Buchungen und Kategorien dort automatisch ein. Sie sieht nur Dateien, die sie selbst angelegt hat, sonst nichts in deinem Drive.</p>
+<p>Falls Google danach fragt, setze das Häkchen für Google Drive.</p>
+<button id="gWeiter">Weiter</button>
+<button class="grey" onclick="$('gDialog').close()">Abbrechen</button>
 </dialog>
 <dialog id="importDialog">
 <h2>Buchungen importieren</h2>
@@ -96,6 +114,7 @@ const KAT_ALT={"Lebensmittel & Haushalt":"Lebensmittel","Auto / Transport":"Auto
 const katNeu=k=>Object.hasOwn(KAT_ALT,k)&&!katFinden(k)&&katFinden(KAT_ALT[k])?KAT_ALT[k]:k;
 const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const MONATE=MON;
+let googleAbgleich=()=>{}; // setzt google.js. Muss direkt aus einem Fingertipp heraus aufgerufen werden.
 let daten=JSON.parse(localStorage.getItem("hb_daten")||"[]");
 const $=id=>document.getElementById(id);
 function gruppenAuswahl(sel,wert){
@@ -188,7 +207,7 @@ function katZeigen(){
  const weg=kategorien.filter(k=>!k.aktiv);
  if(weg.length)$("katListe").innerHTML+="<h3>Entfernt</h3>"+weg.map(k=>zeile(k,`<button class="del akt" onclick="katZurueck('${k.id}')">Wieder aufnehmen</button>`)).join("");
 }
-function katGeaendert(){katSichern();gruppenAuswahl($("kat"),$("kat").value);katZeigen();anzeigen();}
+function katGeaendert(){katSichern();gruppenAuswahl($("kat"),$("kat").value);katZeigen();anzeigen();googleAbgleich();}
 function katDialogOeffnen(){
  if(!$("katGruppe").options.length)GRUPPEN.forEach(g=>$("katGruppe").add(new Option(g==="Nur ausgelegt"?"Nur ausgelegt (zählt nicht als Ausgabe)":g,g)));
  $("katGruppe").value="Variable Kosten";$("katName").value="";$("katFehler").textContent="";
@@ -227,19 +246,19 @@ function speichern(){
   beschr:$("beschr").value.trim(),kat:$("kat").value,monat:$("monat").value,betrag:b,exportiert:false});
  localStorage.setItem("hb_letzteKat",$("kat").value);
  if($("beschr").value.trim()){vorschlMerken($("beschr").value.trim(),$("kat").value,new Date().toISOString());localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));}
- sichern();$("betrag").value="";$("beschr").value="";anzeigen();
+ sichern();$("betrag").value="";$("beschr").value="";anzeigen();googleAbgleich();
 }
 function loeschen(id){
  const b=daten.find(d=>d.id===id);if(!b)return;
  const war=b.exportiert||b.ausDatei; // steht vermutlich schon im Finanzplan
  if(!confirm(war?"Buchung löschen? Nach dem nächsten Export wird sie auch aus der Excel-Tabelle entfernt.":"Buchung löschen?"))return;
  if(war){geloescht.push({id,exportiert:false});geloeschtSichern();}
- daten=daten.filter(d=>d.id!==id);sichern();anzeigen();
+ daten=daten.filter(d=>d.id!==id);sichern();anzeigen();googleAbgleich();
 }
 function anzeigen(){
  const neu=daten.filter(d=>!d.exportiert).length;
  const weg=geloescht.filter(g=>!g.exportiert).length;
- $("info").textContent=neu+" neue Buchung(en)"+(weg?" und "+weg+" Löschung(en)":"")+" noch nicht exportiert, insgesamt "+daten.length+" gespeichert. App-Version 6.";
+ $("info").textContent=neu+" neue Buchung(en)"+(weg?" und "+weg+" Löschung(en)":"")+" noch nicht exportiert, insgesamt "+daten.length+" gespeichert. App-Version 7.";
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
  const alt=new Set(s.filter(d=>d.exportiert).slice(10));
@@ -418,11 +437,13 @@ function importZeigen(){
   });
   katSichern();gruppenAuswahl($("kat"),$("kat").value);
   const n=importUebernehmen(neu,importDaten.eigene);
-  $("importDialog").close();importDaten=null;
+  $("importDialog").close();importDaten=null;googleAbgleich();
   alert(n+" Buchung(en) importiert, "+(liste.length-n)+" waren schon vorhanden.");
  };
  $("importDialog").showModal();
 }
 anzeigen();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(e=>console.warn("Offline-Speicher nicht verfügbar:",e));
-</script></body></html>
+</script>
+<script src="google.js"></script>
+</body></html>
