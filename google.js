@@ -136,9 +136,7 @@ function buchungenAbgleichen(alt,umbenannt){
   zeilen.push(z);
  }
  for(const d of inApp.values())if(!gesehen.has(d.id)&&G.done[d.id]!==stand(d))zeilen.push(alsZeile(d));
- // Nach Datum ordnen, gleiche Tage bleiben in ihrer Reihenfolge, Zeilen ohne Datum stehen unten
- const tag=z=>typeof z[0]==="number"?z[0]:Infinity;
- return zeilen.sort((x,y)=>tag(x)<tag(y)?-1:tag(x)>tag(y)?1:0);
+ return zeilen;
 }
 
 // --- Übertragen ---
