@@ -13,6 +13,9 @@ header small{font-size:13px;font-weight:400;color:#7d8996;white-space:nowrap}
 .card{background:var(--karte);margin:12px;padding:14px;border-radius:12px;border:1px solid var(--linie)}
 label{display:block;font-size:13px;color:var(--leise);margin-top:10px}
 input,select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--rand);border-radius:8px;margin-top:4px;background:var(--feld);color:var(--text)}
+/* iPhone: Datumsfeld sonst breiter als die Karte und mittig beschriftet */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:44px}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
 input::placeholder{color:#8a95a3}
 button{font-size:17px;padding:12px;border:0;border-radius:8px;width:100%;margin-top:14px;color:#fff;background:#2e7d32}
 button.blue{background:#1565c0}button.grey{background:#465160}
@@ -248,7 +251,7 @@ function loeschen(id){
  daten=daten.filter(d=>d.id!==id);sichern();anzeigen();googleAbgleich();
 }
 function anzeigen(){
- $("info").textContent=daten.length+" Buchung(en) gespeichert. App-Version 9.";
+ $("info").textContent=daten.length+" Buchung(en) gespeichert. App-Version 10.";
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
  $("liste").innerHTML=s.slice(0,10).map(zeile).join("")||"<p>Noch keine Buchungen.</p>";
