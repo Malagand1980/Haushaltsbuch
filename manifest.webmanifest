@@ -1,7 +1,7 @@
 {
-  "name": "Marcels Haushaltsbuch",
+  "name": "Haushaltsbuch",
   "short_name": "Haushaltsbuch",
-  "description": "Buchungen unterwegs erfassen und für den Finanzplan exportieren",
+  "description": "Einnahmen und Ausgaben unterwegs erfassen",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
