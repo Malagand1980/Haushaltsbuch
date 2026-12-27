@@ -4,11 +4,10 @@
      Daran erkennt die App, ob etwas in der App oder in der Tabelle geändert wurde. Bei beidem gewinnt die App.
    - Der Zugang von Google gilt eine Stunde und wird nicht gespeichert. Danach holt ihn die App beim nächsten Fingertipp neu
      (z. B. „Buchung speichern“), denn ohne Fingertipp blockiert der Browser das Google-Fenster.
-   Ohne Client-ID bleibt die Google-Karte unsichtbar. Die Client-ID ist nicht geheim, der Clientschlüssel gehört nicht hierher. */
-const GOOGLE_CLIENT_ID="";
+   Die Client-ID ist nicht geheim, der Clientschlüssel gehört nicht hierher. */
+const GOOGLE_CLIENT_ID="721643156378-j3krrvj10tq1qcsl3ru1ujbip3qnmr8e.apps.googleusercontent.com";
 
 (()=>{
-if(!GOOGLE_CLIENT_ID&&!window.TEST_CLIENT_ID)return;
 const SCOPE="https://www.googleapis.com/auth/drive.file";
 const DRIVE="https://www.googleapis.com/drive/v3/files",SHEETS="https://sheets.googleapis.com/v4/spreadsheets/";
 // Feste Blatt-IDs aus vorlage.json. So findet die App die Blätter auch, wenn jemand sie umbenennt.
@@ -30,7 +29,7 @@ function anmelden(){
  return new Promise((ok,nein)=>{
   if(!window.google?.accounts?.oauth2){bibliothek();nein(fehler(navigator.onLine?"bibliothek":"netz"));return;}
   google.accounts.oauth2.initTokenClient({
-   client_id:GOOGLE_CLIENT_ID||window.TEST_CLIENT_ID,scope:SCOPE,prompt:"",login_hint:G.mail||undefined,
+   client_id:GOOGLE_CLIENT_ID,scope:SCOPE,prompt:"",login_hint:G.mail||undefined,
    callback:r=>{
     if(r.error||!r.access_token){nein(fehler("abgelehnt"));return;}
     if(!google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE)){nein(fehler("recht"));return;}
