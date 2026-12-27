@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#17202b"><meta name="color-scheme" content="dark"><title>Marcels Haushaltsbuch</title>
+<meta name="theme-color" content="#17202b"><meta name="color-scheme" content="dark"><title>Haushaltsbuch</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/app-192.png">
 <link rel="apple-touch-icon" href="icons/app-apple-180.png">
@@ -8,7 +8,8 @@
 <style>
 :root{color-scheme:dark;--grund:#12151a;--karte:#1d2229;--feld:#151a20;--rand:#48525f;--linie:#2e353f;--text:#e6e9ee;--leise:#a9b3c0;--blau:#90caf9;--rot:#ff8a80}
 body{font-family:system-ui,sans-serif;margin:0;background:var(--grund);color:var(--text)}
-header{background:#17202b;color:#fff;padding:14px 16px;font-size:20px;font-weight:600;border-bottom:1px solid var(--linie)}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:#17202b;color:#fff;padding:14px 16px;font-size:20px;font-weight:600;border-bottom:1px solid var(--linie)}
+header small{font-size:13px;font-weight:400;color:#7d8996;white-space:nowrap}
 .card{background:var(--karte);margin:12px;padding:14px;border-radius:12px;border:1px solid var(--linie)}
 label{display:block;font-size:13px;color:var(--leise);margin-top:10px}
 input,select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid var(--rand);border-radius:8px;margin-top:4px;background:var(--feld);color:var(--text)}
@@ -19,7 +20,12 @@ button.blue{background:#1565c0}button.grey{background:#465160}
 .row small{color:var(--leise);display:block}.new{color:var(--rot);font-size:12px}
 .del{background:none;color:var(--rot);width:auto;margin:0;padding:4px 8px;font-size:18px}
 #info{font-size:14px;color:var(--leise)}
-.ablage{font-size:13px;color:var(--blau);margin-top:6px;text-align:center}
+.link{background:none;color:var(--blau);width:auto;margin:6px 0 0;padding:6px 0;font-size:15px}
+dialog{width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);box-sizing:border-box;padding:16px;border:1px solid var(--linie);border-radius:12px;background:var(--karte);color:var(--text);overflow-y:auto}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:19px;margin:0 0 6px}dialog h3{font-size:14px;margin:18px 0 0;color:var(--blau)}dialog p{font-size:14px;color:var(--leise);margin:6px 0}
+.row .name{flex:1;overflow-wrap:anywhere}.row .akt{color:var(--blau);font-size:15px}
+.fehler{color:var(--rot)!important}
 #aeltere summary{padding:14px 0 6px;color:var(--blau);font-size:15px;cursor:pointer}
 .ac{position:relative}
 #vorschlagBox{position:absolute;left:0;right:0;top:100%;z-index:10;background:#262d36;border:1px solid var(--rand);border-radius:8px;margin-top:2px;box-shadow:0 4px 12px #0009;max-height:240px;overflow-y:auto;display:none}
@@ -28,13 +34,14 @@ button.blue{background:#1565c0}button.grey{background:#465160}
 #vorschlagBox div.aktiv,#vorschlagBox div:active{background:#24415f}
 #vorschlagBox small{color:var(--leise);font-size:13px;margin-left:6px}
 </style></head><body>
-<header>Marcels Haushaltsbuch</header>
+<header><span>Haushaltsbuch</span><small>© Marcel Diez</small></header>
 <div class="card">
 <label>Datum</label><input type="date" id="datum">
 <label>Beschreibung</label>
 <div class="ac"><input id="beschr" placeholder="z. B. LIDL" autocomplete="off" autocapitalize="sentences">
 <div id="vorschlagBox"></div></div>
 <label>Kategorie</label><select id="kat"></select>
+<button class="link" onclick="katDialogOeffnen()">Kategorien bearbeiten</button>
 <label>Monat (automatisch, änderbar)</label><select id="monat"></select>
 <label>Betrag in €</label><input id="betrag" inputmode="decimal" placeholder="0,00">
 <button onclick="speichern()">Buchung speichern</button>
@@ -42,29 +49,68 @@ button.blue{background:#1565c0}button.grey{background:#465160}
 <div class="card">
 <div id="info"></div>
 <button class="blue" onclick="exportieren()">Neue Buchungen exportieren</button>
-<div class="ablage">📁 Speichern in: Google Drive → Cloud-Ablage → Finanzplan</div>
 <button class="grey" onclick="alleExport()">Alle Buchungen nochmal exportieren</button>
-<button class="grey" onclick="$('importDatei').click()">Buchungen aus Export-Datei übernehmen</button>
+<button class="grey" onclick="$('importDatei').click()">Buchungen aus Datei importieren (CSV)</button>
 <input type="file" id="importDatei" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden>
 </div>
 <div class="card"><b>Letzte Buchungen</b><div id="liste"></div>
 <details id="aeltere" hidden><summary></summary><div id="listeAlt"></div></details></div>
+<dialog id="katDialog">
+<h2>Kategorien</h2>
+<p>Entfernte Kategorien verschwinden aus der Auswahl. Bereits eingetragene Buchungen behalten sie.</p>
+<h3>Neue Kategorie</h3>
+<label for="katName">Name</label><input id="katName" maxlength="40" autocomplete="off">
+<label for="katGruppe">Gruppe</label><select id="katGruppe"></select>
+<p class="fehler" id="katFehler" role="alert"></p>
+<button onclick="katHinzufuegen()">Kategorie hinzufügen</button>
+<div id="katListe"></div>
+<button class="grey" onclick="$('katDialog').close()">Fertig</button>
+</dialog>
+<dialog id="importDialog">
+<h2>Buchungen importieren</h2>
+<div id="importInhalt"></div>
+<button id="importStart">Importieren</button>
+<button class="grey" onclick="$('importDialog').close()">Abbrechen</button>
+</dialog>
 <script>
-const KAT=["Hauptjob Lohn", "Nebenjob Lohn", "von Tagesgeld", "Kapitalerträge / Investments", "Bargeld abgehoben", "Sonstige Einnahmen", "Miete / Wohnen", "Nebenkosten (ING)", "Sparen Tagesgeld/TradeRepublic", "Versicherungen", "Internet & Mobilfunk", "Abonnements", "Lebensmittel", "Haushalt", "Drogerieartikel", "Auto / Transport / Sprit", "Freizeit & Hobbys", "Restaurants & Lieferdienste", "Shopping & Kleidung", "Unvorhergesehenes", "Unterhaltszahlung", "Geldstrafen/Bußgelder", "für Automat Geschäft", "Zigaretten/Kaffee to go", "Amazon Bestellungen", "Taschengeld Kinder", "Geschenke", "Glücksspiel", "Online-Porto"];
-// Frühere Kategorienamen; die Namen müssen mit dem Blatt "Einstellungen" im Finanzplan übereinstimmen.
+const GRUPPEN=["Einnahmen","Fixkosten","Variable Kosten","Nur ausgelegt"]; // gleiche Namen wie im Blatt "Einstellungen" der Google-Tabelle
+const START_KATEGORIEN={"Einnahmen":["Gehalt","Nebenjob","Kapitalerträge","Sonstige Einnahmen"],
+"Fixkosten":["Miete / Wohnen","Nebenkosten","Versicherungen","Internet & Mobilfunk","Abonnements"],
+"Variable Kosten":["Lebensmittel","Haushalt","Drogerie","Auto / Transport","Freizeit & Hobbys","Restaurants & Lieferdienste","Kleidung","Gesundheit","Geschenke","Sparen","Bargeld abgehoben","Sonstige Ausgaben"]};
+// Bis App-Version 5 war diese Liste fest eingebaut. Wer die App schon benutzt hat, behält sie.
+const BISHERIGE_KATEGORIEN={"Einnahmen":["Hauptjob Lohn","Nebenjob Lohn","von Tagesgeld","Kapitalerträge / Investments","Sonstige Einnahmen"],
+"Fixkosten":["Miete / Wohnen","Nebenkosten (ING)","Versicherungen","Unterhaltszahlung","Internet & Mobilfunk","Abonnements"],
+"Variable Kosten":["Lebensmittel","Haushalt","Drogerieartikel","Amazon Bestellungen","Sparen Tagesgeld/TradeRepublic","Zigaretten/Kaffee to go","Auto / Transport / Sprit","Geldstrafen/Bußgelder","Bargeld abgehoben","Freizeit & Hobbys","Restaurants & Lieferdienste","Shopping & Kleidung","Unvorhergesehenes","Taschengeld Kinder","Geschenke","Glücksspiel","Online-Porto"],
+"Nur ausgelegt":["für Automat Geschäft"]};
+function neueId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+let kategorien=JSON.parse(localStorage.getItem("hb_kategorien")||"null"); // [{id,name,gruppe,aktiv}]
+function katSichern(){localStorage.setItem("hb_kategorien",JSON.stringify(kategorien));}
+if(!kategorien){
+ const liste=localStorage.getItem("hb_daten")||localStorage.getItem("hb_letzteKat")?BISHERIGE_KATEGORIEN:START_KATEGORIEN;
+ kategorien=Object.entries(liste).flatMap(([gruppe,namen])=>namen.map(name=>({id:neueId(),name,gruppe,aktiv:true})));
+ katSichern();
+}
+const katFinden=name=>kategorien.find(k=>k.name.toLowerCase()===String(name).trim().toLowerCase());
+// Frühere Kategorienamen, nur solange es den neuen Namen gibt und den alten nicht
 const KAT_ALT={"Lebensmittel & Haushalt":"Lebensmittel","Auto / Transport":"Auto / Transport / Sprit","Amazon":"Amazon Bestellungen"};
-const katNeu=k=>Object.hasOwn(KAT_ALT,k)?KAT_ALT[k]:k;
+const katNeu=k=>Object.hasOwn(KAT_ALT,k)&&!katFinden(k)&&katFinden(KAT_ALT[k])?KAT_ALT[k]:k;
 const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const MONATE=MON;
 let daten=JSON.parse(localStorage.getItem("hb_daten")||"[]");
 const $=id=>document.getElementById(id);
-KAT.forEach(k=>$("kat").add(new Option(k,k)));
+function gruppenAuswahl(sel,wert){
+ sel.replaceChildren(...GRUPPEN.map(g=>{
+  const og=document.createElement("optgroup");og.label=g;
+  og.append(...kategorien.filter(k=>k.aktiv&&k.gruppe===g).map(k=>new Option(k.name,k.name)));return og;
+ }).filter(og=>og.children.length));
+ if(wert&&kategorien.some(k=>k.aktiv&&k.name===wert))sel.value=wert;
+}
 MONATE.forEach(m=>$("monat").add(new Option(m,m)));
 function heute(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function monatSetzen(){const m=parseInt($("datum").value.slice(5,7));if(m)$("monat").value=MONATE[m-1];}
 $("datum").value=heute();monatSetzen();
 $("datum").addEventListener("change",monatSetzen);
-$("kat").value=katNeu(localStorage.getItem("hb_letzteKat")||"Lebensmittel");
+gruppenAuswahl($("kat"),katNeu(localStorage.getItem("hb_letzteKat")||"Lebensmittel"));
 function sichern(){localStorage.setItem("hb_daten",JSON.stringify(daten));}
 // Mit ✕ gelöschte Buchungen, die schon exportiert waren: {id,exportiert}. Der nächste Export meldet sie dem Finanzplan.
 let geloescht=JSON.parse(localStorage.getItem("hb_geloescht")||"[]");
@@ -104,7 +150,7 @@ function vorschlZeigen(){
 function vorschlWaehlen(i){
  const v=treffer[i];if(!v)return;
  $("beschr").value=v.text;
- if(v.kat&&KAT.includes(v.kat))$("kat").value=v.kat;
+ if(v.kat&&katFinden(v.kat)?.aktiv)$("kat").value=v.kat;
  $("vorschlagBox").style.display="none";treffer=[];
  $("betrag").focus();
 }
@@ -124,7 +170,55 @@ $("beschr").addEventListener("keydown",e=>{
 });
 function euro(x){return x.toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";}
 function datumDE(s){return s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4);}
-function neueId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+// --- Kategorien bearbeiten ---
+// Leerer Text = in Ordnung. Verboten ist, was Export oder Tabellenformeln stören würde.
+function katNamePruefen(name,ausser){
+ if(!name)return "Bitte einen Namen eingeben.";
+ if(/[;*?~|<>"\n\t]/.test(name)||/^[=+\-@']/.test(name))return "Bitte ohne die Zeichen ; * ? ~ | < > \" und nicht mit = + - @ ' am Anfang.";
+ const k=katFinden(name);
+ if(k&&k!==ausser)return k.aktiv?"Diese Kategorie gibt es schon.":"Diese Kategorie wurde entfernt. Du kannst sie ganz unten wieder aufnehmen.";
+ return "";
+}
+function katZeigen(){
+ const zeile=(k,knoepfe)=>`<div class="row"><span class="name">${esc(k.name)}</span><span>${knoepfe}</span></div>`;
+ $("katListe").innerHTML=GRUPPEN.map(g=>{
+  const l=kategorien.filter(k=>k.aktiv&&k.gruppe===g);
+  return l.length?`<h3>${g}</h3>`+l.map(k=>zeile(k,`<button class="del akt" onclick="katUmbenennen('${k.id}')" aria-label="${esc(k.name)} umbenennen">Umbenennen</button><button class="del" onclick="katEntfernen('${k.id}')" aria-label="${esc(k.name)} entfernen">✕</button>`)).join(""):"";
+ }).join("");
+ const weg=kategorien.filter(k=>!k.aktiv);
+ if(weg.length)$("katListe").innerHTML+="<h3>Entfernt</h3>"+weg.map(k=>zeile(k,`<button class="del akt" onclick="katZurueck('${k.id}')">Wieder aufnehmen</button>`)).join("");
+}
+function katGeaendert(){katSichern();gruppenAuswahl($("kat"),$("kat").value);katZeigen();anzeigen();}
+function katDialogOeffnen(){
+ if(!$("katGruppe").options.length)GRUPPEN.forEach(g=>$("katGruppe").add(new Option(g==="Nur ausgelegt"?"Nur ausgelegt (zählt nicht als Ausgabe)":g,g)));
+ $("katGruppe").value="Variable Kosten";$("katName").value="";$("katFehler").textContent="";
+ katZeigen();$("katDialog").showModal();$("katDialog").scrollTop=0;
+}
+function katHinzufuegen(){
+ const name=$("katName").value.trim(),fehler=katNamePruefen(name);
+ $("katFehler").textContent=fehler;if(fehler)return;
+ kategorien.push({id:neueId(),name,gruppe:$("katGruppe").value,aktiv:true});
+ $("katName").value="";katGeaendert();
+}
+function katUmbenennen(id){
+ const k=kategorien.find(k=>k.id===id);
+ const name=(prompt("Neuer Name für „"+k.name+"“. Auch die Buchungen in der App bekommen ihn.",k.name)||"").trim();
+ if(!name||name===k.name)return;
+ const fehler=name.length>40?"Der Name darf höchstens 40 Zeichen haben.":katNamePruefen(name,k);
+ if(fehler){alert(fehler);return;}
+ const alt=k.name,gewaehlt=$("kat").value;k.name=name;
+ daten.forEach(d=>{if(d.kat===alt)d.kat=name;});sichern();
+ Object.values(vorschl).forEach(v=>{if(v.kat===alt)v.kat=name;});localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
+ if(localStorage.getItem("hb_letzteKat")===alt)localStorage.setItem("hb_letzteKat",name);
+ katGeaendert();if(gewaehlt===alt)$("kat").value=name;
+}
+function katEntfernen(id){
+ const k=kategorien.find(k=>k.id===id);
+ if(kategorien.filter(k=>k.aktiv).length===1){alert("Die letzte Kategorie kann nicht entfernt werden.");return;}
+ if(!confirm("„"+k.name+"“ aus der Auswahl entfernen? Vorhandene Buchungen bleiben erhalten."))return;
+ k.aktiv=false;katGeaendert();
+}
+function katZurueck(id){kategorien.find(k=>k.id===id).aktiv=true;katGeaendert();}
 function speichern(){
  const b=parseFloat($("betrag").value.replace(/\./g,"").replace(",","."));
  if(!$("datum").value){alert("Bitte Datum eingeben");return;}
@@ -145,7 +239,7 @@ function loeschen(id){
 function anzeigen(){
  const neu=daten.filter(d=>!d.exportiert).length;
  const weg=geloescht.filter(g=>!g.exportiert).length;
- $("info").textContent=neu+" neue Buchung(en)"+(weg?" und "+weg+" Löschung(en)":"")+" noch nicht exportiert, insgesamt "+daten.length+" gespeichert. App-Version 5.";
+ $("info").textContent=neu+" neue Buchung(en)"+(weg?" und "+weg+" Löschung(en)":"")+" noch nicht exportiert, insgesamt "+daten.length+" gespeichert. App-Version 6.";
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
  const alt=new Set(s.filter(d=>d.exportiert).slice(10));
@@ -181,34 +275,154 @@ async function alleExport(){
  // Auch "neue" Buchungen stehen jetzt in einer Datei: Werden sie später gelöscht, muss der Finanzplan es erfahren
  if(await dateiTeilen(alle,geloescht)){alle.forEach(d=>d.ausDatei=true);sichern();}
 }
-// --- Export-Datei wieder einlesen (z. B. beim Umzug in die installierte App) ---
-// Übernommene Buchungen gelten als "neu"; Excel überspringt beim Import bereits bekannte IDs.
-function exportLesen(text){
- const zeilen=text.replace(/^\ufeff/,"").split(/\r?\n/).filter(z=>z.trim());
- if(zeilen.shift()!=="ID;Datum;Beschreibung;Kategorie;Monat;Betrag")return null;
- const liste=[];let fehler=0;
- zeilen.forEach(z=>{
-  if(z.startsWith(LOESCHZEILE))return;
-  const t=z.split(";");const dt=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(t[1]||"");const betrag=parseFloat((t[5]||"").replace(",","."));
-  if(t.length!==6||!/^[a-z0-9]+$/.test(t[0])||!dt||!(betrag>0)){fehler++;return;}
-  liste.push({id:t[0],datum:dt[3]+"-"+dt[2]+"-"+dt[1],beschr:t[2],kat:katNeu(t[3]),monat:t[4],betrag,exportiert:false,ausDatei:true});
- });
- return {liste,fehler};
+// --- CSV-Dateien einlesen: eigene Export-Dateien, Tabellen aus Excel oder Google, Kontoauszüge ---
+function csvText(puffer){
+ try{return new TextDecoder("utf-8",{fatal:true}).decode(puffer);}
+ catch{return new TextDecoder("windows-1252").decode(puffer);} // so speichert Excel "CSV (Trennzeichen-getrennt)"
 }
-$("importDatei").addEventListener("change",async e=>{
- const datei=e.target.files[0];if(!datei)return;
- const erg=exportLesen(await datei.text());e.target.value="";
- if(!erg){alert("Das ist keine Export-Datei aus dem Haushaltsbuch.");return;}
+function csvZerlegen(text,trenner){
+ const zeilen=[];let zeile=[],feld="",inQuote=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(inQuote){if(c!=='"')feld+=c;else if(text[i+1]==='"'){feld+='"';i++;}else inQuote=false;}
+  else if(c==='"'&&!feld)inQuote=true;
+  else if(c===trenner){zeile.push(feld);feld="";}
+  else if(c==="\n"){zeile.push(feld);zeilen.push(zeile);zeile=[];feld="";}
+  else if(c!=="\r")feld+=c;
+ }
+ if(feld||zeile.length){zeile.push(feld);zeilen.push(zeile);}
+ return zeilen.map(z=>z.map(f=>f.trim())).filter(z=>z.some(f=>f));
+}
+const SPALTEN={id:["id","app-id"],datum:["datum","buchungstag","buchungsdatum","date"],beschr:["beschreibung","verwendungszweck","text","buchungstext","empfänger","name zahlungsbeteiligter","beguenstigter/zahlungspflichtiger","description"],kat:["kategorie","category"],monat:["monat"],betrag:["betrag","betrag (eur)","betrag (€)","betrag in eur","betrag in €","umsatz","amount"]};
+// Sucht die Kopfzeile, vor der z. B. bei Kontoauszügen noch andere Zeilen stehen können
+function csvKopf(zeilen){
+ for(let i=0;i<Math.min(zeilen.length,20);i++){
+  const kopf=zeilen[i].map(f=>f.toLowerCase()),sp={};
+  for(const [feld,namen] of Object.entries(SPALTEN)){const n=namen.find(n=>kopf.includes(n));if(n)sp[feld]=kopf.indexOf(n);}
+  if(sp.datum!==undefined&&sp.betrag!==undefined)return {zeile:i,sp};
+ }
+ return null;
+}
+// "2026-06-11", "11.06.2026", "11.6.26", "Donnerstag, 11. Juni 2026", "Donnerstag, Juni 11, 2026"
+function datumLesen(t){
+ let j,m,d,x;
+ if((x=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t)))[,j,m,d]=x;
+ else if((x=/^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})\b/.exec(t)))[,d,m,j]=x;
+ else if((x=/(\d{1,2})\.?\s+([a-zä]+)\.?\s+(\d{4})/i.exec(t)))[,d,m,j]=x;
+ else if((x=/([a-zä]+)\s+(\d{1,2}),?\s+(\d{4})/i.exec(t)))[,m,d,j]=x;
+ else return null;
+ if(isNaN(m))m=MON.findIndex(n=>n.toLowerCase()===m.toLowerCase())+1;
+ j=+j<100?2000+ +j:+j;m=+m;d=+d;
+ const p=new Date(Date.UTC(j,m-1,d));
+ if(!m||p.getUTCMonth()!==m-1||p.getUTCDate()!==d)return null;
+ return j+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+}
+// "2.478,57 €", "2478.57", "-12,99", "1.234"
+function betragLesen(t){
+ let z=t.replace(/€|EUR/gi,"").replace(/[\s\u00a0\u202f']/g,"").replace(/^\((.*)\)$/,"-$1").replace(/^[\u2212\u2013]/,"-").replace(/^(.+)-$/,"-$1");
+ if(!/^[+-]?[\d.,]*\d$/.test(z))return NaN;
+ const p=z.lastIndexOf("."),k=z.lastIndexOf(",");
+ const dez=p>=0&&k>=0?(p>k?".":","):p>=0?".":",";
+ const teile=z.split(dez);
+ if(teile.length>2||(p<0||k<0)&&teile.length===2&&teile[1].length===3)z=z.replace(/[.,]/g,""); // nur Tausenderpunkte
+ else z=z.replaceAll(dez==="."?",":".","").replace(dez,".");
+ return Math.round(parseFloat(z)*100)/100;
+}
+// Feste Kennung aus dem Inhalt: Dieselbe Datei noch einmal importiert ergibt keine doppelten Buchungen
+function inhaltsId(text){
+ let a=0xdeadbeef,b=0x41c6ce57;
+ for(const c of text){const n=c.codePointAt(0);a=Math.imul(a^n,2654435761);b=Math.imul(b^n,1597334677);}
+ a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);
+ b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
+ return "c"+(4294967296*(2097151&b)+(a>>>0)).toString(36);
+}
+// Liefert null, wenn Datum und Betrag nicht zu finden sind. kat bleibt null, wenn die Datei keine Kategorie nennt.
+function dateiLesen(text){
+ text=text.replace(/^\ufeff/,"");
+ const eigene=text.startsWith("ID;Datum;Beschreibung;Kategorie;Monat;Betrag");
+ let zeilen,kopf;
+ for(const t of [";","\t",","]){zeilen=csvZerlegen(text,t);if((kopf=csvKopf(zeilen)))break;}
+ if(!kopf)return null;
+ const {sp}=kopf,liste=[],zaehler={};let fehler=0;
+ for(const z of zeilen.slice(kopf.zeile+1)){
+  if(z[0]==="LOESCHEN")continue;
+  const f=n=>sp[n]===undefined?"":z[sp[n]]||"";
+  const datum=datumLesen(f("datum")),betrag=betragLesen(f("betrag"));
+  if(!datum||!betrag){fehler++;continue;}
+  const monat=MON.find(m=>m.toLowerCase()===f("monat").toLowerCase())||MON[+datum.slice(5,7)-1];
+  const inhalt=[datum,f("beschr"),f("kat"),monat,betrag].join("|");
+  zaehler[inhalt]=(zaehler[inhalt]||0)+1;
+  const id=/^[a-z0-9]+$/.test(f("id"))?f("id"):inhaltsId(inhalt+"|"+zaehler[inhalt]);
+  liste.push({id,datum,beschr:f("beschr"),kat:f("kat")?katNeu(f("kat")):null,monat,betrag:Math.abs(betrag),minus:betrag<0});
+ }
+ return {liste,fehler,eigene};
+}
+function importUebernehmen(liste,eigene){
  const bekannt=new Set(daten.map(d=>d.id));
- const neu=erg.liste.filter(d=>!bekannt.has(d.id)&&bekannt.add(d.id));
+ const neu=liste.filter(d=>!bekannt.has(d.id)&&bekannt.add(d.id));
  // Zurückgeholte Buchungen: offene Löschung aufheben; ist sie schon gemeldet, braucht die Buchung eine neue ID
  neu.forEach(d=>{const g=geloescht.find(g=>g.id===d.id);if(!g)return;if(g.exportiert)d.id=neueId();else geloescht=geloescht.filter(x=>x!==g);});
  geloeschtSichern();
- neu.forEach(d=>{daten.push(d);if(d.beschr)vorschlMerken(d.beschr,d.kat,d.datum);});
+ // Buchungen aus fremden Dateien gehen nicht in den Excel-Export: Sie stammen oft selbst aus der Excel-Tabelle und stünden dort doppelt
+ neu.forEach(({minus,...d})=>{daten.push({...d,exportiert:!eigene,ausDatei:true});if(d.beschr)vorschlMerken(d.beschr,d.kat,d.datum);});
  localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
  sichern();anzeigen();
- alert(neu.length+" Buchung(en) übernommen, "+(erg.liste.length-neu.length)+" waren schon vorhanden."+(erg.fehler?" "+erg.fehler+" Zeile(n) nicht lesbar.":""));
+ return neu.length;
+}
+let importDaten=null;
+$("importDatei").addEventListener("change",async e=>{
+ const datei=e.target.files[0];if(!datei)return;
+ const puffer=await datei.arrayBuffer();e.target.value="";
+ if(new Uint8Array(puffer.slice(0,2)).join()==="80,75"){alert("Das ist eine Excel-Datei. Bitte in Excel mit „Speichern unter“ als CSV speichern und diese Datei auswählen.");return;}
+ importDaten=dateiLesen(csvText(puffer));
+ if(!importDaten){alert("In dieser Datei wurden keine Buchungen gefunden. Sie braucht eine Kopfzeile mit mindestens „Datum“ und „Betrag“.");return;}
+ if(!importDaten.liste.length){alert("Keine Buchungen in der Datei."+(importDaten.fehler?" "+importDaten.fehler+" Zeile(n) nicht lesbar.":""));return;}
+ importZeigen();
 });
+function importZeigen(){
+ const {liste,fehler}=importDaten;
+ const bekannt=new Set(daten.map(d=>d.id)),neu=liste.filter(d=>!bekannt.has(d.id));
+ const tage=liste.map(d=>d.datum).sort();
+ const fremd=[...new Set(neu.filter(d=>d.kat&&!katFinden(d.kat)).map(d=>d.kat))];
+ const ohne=neu.filter(d=>!d.kat),hatMinus=liste.some(d=>d.minus);
+ let h=`<p>${liste.length} Buchung(en) vom ${datumDE(tage[0])} bis ${datumDE(tage.at(-1))}, davon ${neu.length} neu.${fehler?` ${fehler} Zeile(n) sind nicht lesbar und werden ausgelassen.`:""}</p>`;
+ if(fremd.length)h+="<h3>Neue Kategorien</h3><p>Wähle für jede die Gruppe oder eine vorhandene Kategorie.</p>"+fremd.map((k,i)=>`<label for="imp${i}">${esc(k)}</label><select id="imp${i}" data-kat="${i}"></select>`).join("");
+ if(ohne.length){
+  h+="<h3>Buchungen ohne Kategorie</h3>";
+  if(hatMinus&&ohne.some(d=>!d.minus))h+='<label for="impPlus">Geldeingänge als</label><select id="impPlus"></select>';
+  if(!hatMinus||ohne.some(d=>d.minus))h+=`<label for="impMinus">${hatMinus?"Geldausgänge als":"Alle als"}</label><select id="impMinus"></select>`;
+ }
+ $("importInhalt").innerHTML=h;
+ fremd.forEach((k,i)=>{
+  const sel=$("imp"+i),plus=hatMinus&&neu.filter(d=>d.kat===k).every(d=>!d.minus);
+  gruppenAuswahl(sel);
+  const og=document.createElement("optgroup");og.label="Neu anlegen unter";og.append(...GRUPPEN.map(g=>new Option(g,"+"+g)));sel.prepend(og);
+  sel.value=plus?"+Einnahmen":"+Variable Kosten";
+ });
+ const erste=g=>kategorien.find(k=>k.aktiv&&k.gruppe===g&&/sonstig|unvorher/i.test(k.name))?.name||kategorien.find(k=>k.aktiv&&k.gruppe===g)?.name;
+ if($("impPlus"))gruppenAuswahl($("impPlus"),erste("Einnahmen"));
+ if($("impMinus"))gruppenAuswahl($("impMinus"),erste("Variable Kosten"));
+ $("importStart").disabled=!neu.length;
+ $("importStart").onclick=()=>{
+  const ziel={};
+  for(let i=0;i<fremd.length;i++){
+   const wahl=$("imp"+i).value;
+   if(!wahl.startsWith("+")){ziel[fremd[i]]=wahl;continue;}
+   const name=fremd[i].replace(/[;*?~|<>"]/g," ").replace(/^[=+\-@'\s]+/,"").replace(/\s+/g," ").trim().slice(0,40)||"Ohne Namen";
+   if(!katFinden(name))kategorien.push({id:neueId(),name,gruppe:wahl.slice(1),aktiv:true});
+   ziel[fremd[i]]=katFinden(name).name;
+  }
+  neu.forEach(d=>{
+   if(!d.kat)d.kat=(d.minus||!$("impPlus")?$("impMinus"):$("impPlus")).value;
+   else d.kat=ziel[d.kat]??katFinden(d.kat).name;
+  });
+  katSichern();gruppenAuswahl($("kat"),$("kat").value);
+  const n=importUebernehmen(neu,importDaten.eigene);
+  $("importDialog").close();importDaten=null;
+  alert(n+" Buchung(en) importiert, "+(liste.length-n)+" waren schon vorhanden.");
+ };
+ $("importDialog").showModal();
+}
 anzeigen();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(e=>console.warn("Offline-Speicher nicht verfügbar:",e));
 </script></body></html>
