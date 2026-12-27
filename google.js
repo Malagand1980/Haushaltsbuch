@@ -65,7 +65,7 @@ async function tabelleFinden(){
  const suche="trashed=false and appProperties has { key='haushaltsbuch' and value='1' }";
  const r=await api("GET",DRIVE+"?orderBy=createdTime&fields=files(id)&q="+encodeURIComponent(suche));
  const d=r.files[0]||await api("POST",DRIVE+"?fields=id",{name:"Haushaltsbuch",mimeType:"application/vnd.google-apps.spreadsheet",appProperties:{haushaltsbuch:"1"}});
- G.datei=d.id;G.done={};G.kat={};G.fertig=false;merken();
+ G.datei=d.id;G.done={};G.kat={};G.fertig=G.alt=false;merken();
 }
 // Füllt eine leere Datei mit den Blättern aus vorlage.json. Google führt das ganz oder gar nicht aus.
 const vorlage=()=>fetch("vorlage.json").then(a=>{if(!a.ok)throw fehler("netz");return a.json();},()=>{throw fehler("netz");});
@@ -140,6 +140,7 @@ function buchungenAbgleichen(alt,umbenannt){
    if(t&&G.done[id]===stand(d)&&stand(t)!==stand(d)&&!neuerName)Object.assign(d,t); // nur in der Tabelle geändert
    else if(G.done[id]!==stand(d)&&(!t||stand(t)!==stand(d)))z=alsZeile(d);
   }
+  else if(t&&t.datum<abJahresanfang()&&!altGeloescht().includes(id)){if(id)gesehen.add(id);zeilen.push(z);G.alt=true;continue;} // frühere Jahre stehen nur in der Tabelle
   else if(id&&G.done[id])continue; // in der App gelöscht
   else if(t){ // steht nur in der Tabelle: von einem anderen Gerät oder von Hand eingetragen
    if(!id){id=t.id=neueId();z=z.with(5,id);}
@@ -199,7 +200,13 @@ async function abgleichen(){
   const ids=new Set((da.values||[]).map(z=>String(z[0]??"").trim()));
   for(const id of Object.keys(done))if(!ids.has(id))delete done[id];
  }
- G.done=done;G.kat=kat;G.loeschen=true;merken();
+ G.done=done;G.kat=kat;G.loeschen=true;localStorage.removeItem("hb_altGeloescht");
+ // Die App behält nur das laufende und das vorige Jahr. Ältere Buchungen nimmt sie erst heraus, wenn sie nachweislich so in der
+ // Tabelle stehen. Reihenfolge wichtig: Fehlte die Buchung vor ihrem Eintrag in G.done, gälte sie als gelöscht.
+ const weg=new Set(daten.filter(d=>d.datum<abJahresanfang()&&G.done[d.id]===stand(d)));
+ if(weg.size){for(const d of weg)delete G.done[d.id];G.alt=true;}
+ merken();
+ if(weg.size){daten=daten.filter(d=>!weg.has(d));sichern();anzeigen();}
 }
 async function uebertragen(){
  if(laeuft){nochmal=true;return;}
@@ -211,7 +218,7 @@ async function uebertragen(){
 googleAbgleich=()=>{if(G.an)anmelden().then(uebertragen).catch(zeigen);};
 
 // --- Anzeige ---
-const melden=t=>{$("gText").textContent=t;};
+const melden=t=>{$("gText").textContent=t;$("gText").classList.toggle("ok",t.startsWith("✓"));};
 const GRUND={bibliothek:"Google ist noch nicht geladen. Bitte gleich noch einmal antippen.",
  popup:"Der Browser hat das Google-Fenster blockiert. Bitte Pop-ups für diese Seite erlauben.",
  abgelehnt:"Die Google-Anmeldung wurde abgebrochen.",
@@ -225,6 +232,7 @@ function offen(){
 function zeigen(e){
  $("gKarte").hidden=false;$("gAn").hidden=G.an;$("gJetzt").hidden=$("gAus").hidden=!G.an;
  $("gLink").hidden=!(G.an&&G.datei);if(G.datei)$("gLink").href="https://docs.google.com/spreadsheets/d/"+encodeURIComponent(G.datei)+"/edit";
+ $("altHinweis").hidden=!(G.an&&G.alt);$("altHinweis").textContent="Buchungen vor "+abJahresanfang().slice(0,4)+" stehen nur noch in deiner Google-Tabelle.";
  const grund=e?(GRUND[e.code]||"Google meldet einen Fehler"+(e.message?" ("+e.message+")":"")+".")+" ":"";
  if(!G.an){melden(grund+"Deine Buchungen liegen nur auf diesem Gerät. Melde dich mit Google an, dann stehen sie automatisch auch in einer Tabelle in deinem eigenen Google Drive.");return;}
  const n=offen();
@@ -236,7 +244,7 @@ $("gWeiter").onclick=()=>{
  anmelden().then(async()=>{
   melden("Angemeldet, einen Moment …");
   const mail=(await api("GET","https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)")).user.emailAddress||"";
-  if(G.mail&&G.mail!==mail)Object.assign(G,{datei:"",done:{},kat:{}}); // anderes Konto, andere Tabelle
+  if(G.mail&&G.mail!==mail)Object.assign(G,{datei:"",done:{},kat:{},alt:false}); // anderes Konto, andere Tabelle
   G.mail=mail;G.an=true;merken();
   await uebertragen();
  }).catch(zeigen);
