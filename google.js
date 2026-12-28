@@ -53,8 +53,8 @@ async function api(methode,url,daten){
 }
 const umbauen=anfragen=>api("POST",SHEETS+G.datei+":batchUpdate",{requests:anfragen});
 async function blaetter(){
- const r=await api("GET",SHEETS+G.datei+"?fields=sheets(properties(sheetId,title,gridProperties.rowCount),charts.chartId)");
- return new Map(r.sheets.map(s=>[s.properties.sheetId,{...s.properties,diagramme:s.charts?.length||0}]));
+ const r=await api("GET",SHEETS+G.datei+"?fields=sheets(properties(sheetId,title,gridProperties.rowCount),charts(chartId,position,spec.title))");
+ return new Map(r.sheets.map(s=>[s.properties.sheetId,{...s.properties,diagramme:s.charts||[]}]));
 }
 // Nimmt die gemerkte Tabelle, sonst eine früher angelegte (neues Handy), sonst entsteht eine neue
 async function tabelleFinden(){
@@ -158,6 +158,21 @@ function buchungenAbgleichen(alt,umbenannt){
  return zeilen.sort((x,y)=>tag(x)<tag(y)?-1:tag(x)>tag(y)?1:0);
 }
 
+// Google kann Diagramme für den Besitzer der Tabelle nicht sperren, am Handy verrutschen sie leicht beim Scrollen.
+// Darum rückt jede Übertragung sie an ihren Platz zurück. Werte wie in vorlage.json, eigene Diagramme bleiben unberührt.
+const DIAGRAMM_PLATZ={"Einnahmen und Ausgaben pro Monat":{columnIndex:1,widthPixels:610},"Verteilung der Ausgaben":{columnIndex:6,widthPixels:560}};
+function diagrammeRuecken(diagramme){
+ const an=[];
+ for(const {chartId,position,spec} of diagramme){
+  const platz=Object.hasOwn(DIAGRAMM_PLATZ,spec?.title)&&DIAGRAMM_PLATZ[spec.title],o=position?.overlayPosition;
+  if(!platz||!o)continue;
+  const {rowIndex=0,columnIndex=0}=o.anchorCell||{};
+  if(rowIndex===9&&columnIndex===platz.columnIndex&&!o.offsetXPixels&&!o.offsetYPixels&&o.widthPixels===platz.widthPixels&&o.heightPixels===340)continue;
+  an.push({updateEmbeddedObjectPosition:{objectId:chartId,fields:"*",newPosition:{overlayPosition:{anchorCell:{sheetId:DASHBOARD,rowIndex:9,columnIndex:platz.columnIndex},offsetXPixels:0,offsetYPixels:0,widthPixels:platz.widthPixels,heightPixels:340}}}});
+ }
+ return an;
+}
+
 // --- Übertragen ---
 async function abgleichen(){
  await tabelleFinden();
@@ -166,7 +181,7 @@ async function abgleichen(){
  if(!b.has(BUCHUNGEN)||!b.has(EINSTELLUNGEN))throw fehler("google","In der Tabelle fehlt das Blatt „Buchungen“ oder „Einstellungen“");
  // Diagramme erst in einem eigenen Schritt: Zusammen mit neuen Zellen angelegt, verlieren sie bei Google Farben und Achsentitel
  if(!G.fertig&&b.has(DASHBOARD)){
-  if(!b.get(DASHBOARD).diagramme)await umbauen((await vorlage()).diagramme);
+  if(!b.get(DASHBOARD).diagramme.length)await umbauen((await vorlage()).diagramme);
   G.fertig=true;merken();
  }
  const name=id=>"'"+b.get(id).title.replaceAll("'","''")+"'!";
@@ -191,6 +206,7 @@ async function abgleichen(){
  }
  const titel="Monatsbudget "+jahr?.[0]?.[0];
  if(jahr?.[0]?.[0]&&b.get(BUDGET)?.title.startsWith("Monatsbudget")&&b.get(BUDGET).title!==titel)an.push({updateSheetProperties:{properties:{sheetId:BUDGET,title:titel},fields:"title"}});
+ an.push(...diagrammeRuecken(b.get(DASHBOARD)?.diagramme||[]));
  const done=Object.fromEntries(daten.map(d=>[d.id,stand(d)]));
  const kat=Object.fromEntries(kategorien.map(({id,name,gruppe,aktiv})=>[id,{name,gruppe,aktiv}]));
  if(an.length){
