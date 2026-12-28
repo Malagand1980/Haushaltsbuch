@@ -67,6 +67,7 @@ button:active{filter:brightness(1.2)}button:disabled{opacity:.5}
 dialog{width:min(600px,calc(100% - 12px));max-width:none;max-height:calc(100% - 24px);padding:16px;border:1px solid var(--rand);border-radius:14px;background:var(--karte);color:var(--text);overflow-y:auto}
 dialog::backdrop{background:#000b}
 dialog h2{font-size:21px;margin:0 0 6px}dialog h3{font-size:15px;margin:20px 0 0;color:var(--blau)}dialog p{font-size:15px;color:var(--leise);margin:6px 0}
+#neuesListe{margin:12px 0 18px;padding-left:22px;font-size:17px;line-height:1.4}#neuesListe li{margin:8px 0}
 dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .akt{color:var(--blau)}
 #gText,#info{display:inline-block;font-size:15px;line-height:1.4;color:var(--leise);margin-top:8px;padding:4px 9px;border:1px solid var(--linie);border-radius:7px;background:#ffffff0a;overflow-wrap:anywhere}
 #gText.ok{color:#6fdcae;border-color:#1c6b50;background:#0a4a3680}
@@ -169,8 +170,28 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button id="importStart">Importieren</button>
 <button class="grey" onclick="$('importDialog').close()">Abbrechen</button>
 </dialog>
+<dialog id="neuesDialog">
+<h2>Marcel hat ein neues Update hochgeladen</h2>
+<p id="neuesVersion"></p>
+<ul id="neuesListe"></ul>
+<button onclick="$('neuesDialog').close()">OK</button>
+</dialog>
+<dialog id="endeDialog">
+<h2>App schließen?</h2>
+<p id="endeText"></p>
+<button class="rot" id="endeJa">Schließen</button>
+<button class="grey" onclick="$('endeDialog').close()">Abbrechen</button>
+</dialog>
 <script>
 const VERSION=12.1; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0
+// Infokarte nach einem Update: je Version die Punkte, die sich für die Nutzer geändert haben. Neueste oben, bei jeder neuen Version ergänzen.
+const NEUES={
+ "12.1":[
+  "Die App schließt sich mit der Zurücktaste erst nach Bestätigung (Android).",
+  "Verrutschte Diagramme rücken bei der nächsten Übertragung wieder an die ursprüngliche Stelle.",
+  "Nach jedem Update zeigt dir diese Karte, was sich geändert hat."
+ ]
+};
 const GRUPPEN=["Einnahmen","Fixkosten","Variable Kosten","Nur ausgelegt"]; // gleiche Namen wie im Blatt "Einstellungen" der Google-Tabelle
 const gruppenName=g=>g==="Nur ausgelegt"?"Zählt nicht als Ausgabe (Bargeld abgehoben)":g; // so heißt die Gruppe in der App
 const START_KATEGORIEN={"Einnahmen":["Gehalt","Nebenjob","Kapitalerträge","Sonstige Einnahmen"],
@@ -612,20 +633,50 @@ function neuMelden(text,knopf,aktion){
  $("neu").lastElementChild.onclick=aktion;$("neu").hidden=false;
 }
 // Erster Start nach einem Update. Wer die App gerade erst bekommen hat, sieht nichts.
-const versionMerken=()=>{localStorage.setItem("hb_version",VERSION);$("neu").hidden=true;};
-if(+localStorage.getItem("hb_version")!==VERSION){
- if(localStorage.getItem("hb_version")||daten.length)neuMelden("Eine neue Version wurde von Marcel hochgeladen. Du nutzt jetzt Version "+VERSION.toFixed(1)+".","OK",versionMerken);
- else versionMerken();
-}
+// hb_version stammt aus Version 12.0 und zeigt nur noch, dass die App schon vorher benutzt wurde.
+{const gesehen=+(localStorage.getItem("hb_neues")||12),merken=()=>localStorage.setItem("hb_neues",VERSION);
+const punkte=Object.keys(NEUES).filter(v=>+v>gesehen&&+v<=VERSION).sort((a,b)=>b-a).flatMap(v=>NEUES[v]);
+if(punkte.length&&(localStorage.getItem("hb_neues")||localStorage.getItem("hb_version")||daten.length)){
+ $("neuesVersion").textContent="Du nutzt jetzt Version "+VERSION.toFixed(1)+". Das hat sich geändert:";
+ $("neuesListe").replaceChildren(...punkte.map(t=>{const li=document.createElement("li");li.textContent=t;return li;}));
+ $("neuesDialog").addEventListener("close",merken);
+ $("neuesDialog").showModal();
+}else merken();}
 if("serviceWorker" in navigator){
  // Neue Version, während die App noch offen ist oder im Hintergrund war
  navigator.serviceWorker.addEventListener("controllerchange",async()=>{
   const da=Math.max(0,...(await caches.keys()).map(n=>+/^haushaltsbuch-v(\d+(?:\.\d)?)$/.exec(n)?.[1]||0));
-  if(da>VERSION)neuMelden("Eine neue Version wurde von Marcel hochgeladen.","Jetzt laden",()=>{localStorage.setItem("hb_version",da);location.reload();});
+  if(da>VERSION)neuMelden("Marcel hat ein neues Update hochgeladen.","Jetzt laden",()=>location.reload());
  });
  navigator.serviceWorker.register("sw.js").then(reg=>{
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)reg.update().catch(()=>{});}); // ohne Netz einfach beim nächsten Mal
  }).catch(e=>console.warn("Offline-Speicher nicht verfügbar:",e));
+}
+// --- Rückfrage, wenn die Zurücktaste die App schließen würde ---
+// Nur in der installierten App auf Android. Offene Fenster schließt die Zurücktaste weiterhin zuerst.
+if("CloseWatcher" in window&&/Android/.test(navigator.userAgent)&&matchMedia("(display-mode: standalone)").matches){
+ let wache=null;
+ const wachen=()=>{
+  if(wache||document.querySelector("dialog[open]"))return; // die Wache muss unter allen Fenstern liegen
+  wache=new CloseWatcher();
+  wache.onclose=()=>{
+   wache=null;
+   $("endeText").textContent="Möchtest du die App wirklich schließen?";$("endeJa").hidden=false;
+   $("endeDialog").showModal();
+  };
+ };
+ document.querySelectorAll("dialog").forEach(d=>d.addEventListener("close",()=>{if(d.id!=="endeDialog"||!$("endeJa").hidden)wachen();}));
+ $("endeJa").onclick=()=>{
+  window.close();
+  // Der Browser lässt das nicht immer zu, etwa nach einem Besuch der Datenschutz-Seite. Dann schließt die nächste Zurücktaste ohne Rückfrage.
+  setTimeout(()=>{
+   $("endeJa").hidden=true;$("endeDialog").close();
+   neuMelden("Drücke jetzt noch einmal die Zurücktaste, dann schließt sich die App.","Doch nicht",()=>{$("neu").hidden=true;wachen();});
+  },400);
+ };
+ addEventListener("pageshow",wachen);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)wachen();});
+ wachen();
 }
 </script>
 <script src="google.js"></script>
