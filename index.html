@@ -56,7 +56,8 @@ background:linear-gradient(112deg,transparent 24%,#ffffff6b 25% 33%,transparent 
 #gDeckel[aria-expanded=true]{transform:translateX(calc(100% - 42px))}#gDeckel[aria-expanded=true] svg{transform:scaleX(-1)}
 #gDeckel.wackelt{animation:wackeln .45s}@keyframes wackeln{30%{transform:translateX(26px)}60%{transform:translateX(0)}80%{transform:translateX(9px)}}
 @media(prefers-reduced-motion:reduce){#gDeckel{transition:none;animation:none!important}}
-button:active{filter:brightness(1.2)}button:disabled{opacity:.5}
+.knopf{display:flex;align-items:center;justify-content:center;min-height:var(--hoehe);margin-top:18px;padding:8px 12px;border:1px solid #ffffff40;border-radius:12px;font-size:20px;font-weight:700;color:#fff;text-decoration:none;text-shadow:0 1px 3px #0009;background:linear-gradient(100deg,#14b887,#049a4c)}
+button:active,.knopf:active{filter:brightness(1.2)}button:disabled{opacity:.5}
 [hidden]{display:none!important}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 4px 10px 12px;margin-top:9px;border:1px solid var(--linie);border-radius:11px;background:var(--glas);font-size:18px;font-weight:600;overflow-wrap:anywhere}
 .row small{color:var(--leise);display:block;font-size:14px;font-weight:400;margin-top:2px}
@@ -66,15 +67,18 @@ button:active{filter:brightness(1.2)}button:disabled{opacity:.5}
 .link+label{margin-top:4px}
 dialog{width:min(600px,calc(100% - 12px));max-width:none;max-height:calc(100% - 24px);padding:16px;border:1px solid var(--rand);border-radius:14px;background:var(--karte);color:var(--text);overflow-y:auto}
 dialog::backdrop{background:#000b}
-dialog h2{font-size:21px;margin:0 0 6px}dialog h3{font-size:15px;margin:20px 0 0;color:var(--blau)}dialog p{font-size:15px;color:var(--leise);margin:6px 0}
+dialog h2{font-size:21px;margin:0 0 6px}dialog h2[autofocus]{outline:0} /* nimmt den Fokus, damit am Handy nicht gleich die Tastatur aufgeht */
+dialog h3{font-size:15px;margin:20px 0 0;color:var(--blau)}dialog p{font-size:15px;color:var(--leise);margin:6px 0}
 #neuesListe{margin:12px 0 18px;padding-left:22px;font-size:17px;line-height:1.4}#neuesListe li{margin:8px 0}
 dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .akt{color:var(--blau)}
 #gText,#info{display:inline-block;font-size:15px;line-height:1.4;color:var(--leise);margin-top:8px;padding:4px 9px;border:1px solid var(--linie);border-radius:7px;background:#ffffff0a;overflow-wrap:anywhere}
 #gText.ok{color:#6fdcae;border-color:#1c6b50;background:#0a4a3680}
 #gLink{display:flex;align-items:center;gap:7px;width:max-content;min-height:44px;margin-top:4px;color:var(--blau);font-size:17px;text-decoration:none}
 #gLink+button{margin-top:6px}
-.import{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}.import #info{margin:0;flex:0 1 auto;max-width:max(120px,100% - 188px)}
-.import .licht{flex:none;width:174px;margin-left:auto}.import button{flex-direction:column;gap:6px;min-height:112px;margin:0;font-size:16px;line-height:1.25}.import button svg{font-size:22px}
+.import{display:flex;gap:14px}.import .links{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px}.import #info{margin:0;max-width:100%}
+.import .licht{flex:none;width:174px}.import .links .licht{width:100%;max-width:174px}.import button{flex-direction:column;gap:6px;height:100%;min-height:112px;margin:0;font-size:16px;line-height:1.25}.import button svg{font-size:22px}
+.import #anleitung{min-height:60px;padding:6px 4px;gap:4px;font-size:15px}.import #anleitung svg{font-size:20px}
+@media(max-width:380px){.import>.licht{width:146px}.import>.licht button{padding:8px 4px;font-size:15px}.import #info{padding:4px 7px;font-size:14px}}
 #gespeichert{position:fixed;z-index:20;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:560px;margin:auto;padding:16px;border:1px solid #2fbf8a;border-radius:12px;background:#0a4a36;color:#d8fbec;box-shadow:0 6px 20px #000c;font-size:18px;font-weight:600;text-align:center;overflow-wrap:anywhere;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s;pointer-events:none}
 #neu{position:fixed;z-index:30;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));max-width:600px;margin:auto;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border:1px solid #5aa9f0;border-radius:14px;background:#12344f;color:#eaf5ff;box-shadow:0 8px 24px #000d;font-size:17px;font-weight:600;line-height:1.35}
 #neu span{flex:1}#neu button{width:auto;min-height:48px;margin:0;padding:8px 16px;font-size:17px}
@@ -120,7 +124,8 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 </div><small id="gDeckelText">Zum Abmelden den Glasdeckel nach rechts schieben.</small></div>
 </div>
 <div class="card">
-<div class="import"><div id="info"></div>
+<div class="import"><div class="links"><div id="info"></div>
+<div class="licht"><button class="grey" id="anleitung"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 4.5V18c4 0 7 .5 9 2 2-1.5 5-2 9-2V4.5c-4 0-7 .5-9 2zM12 6.5V20"/></svg>Anleitung</button></div></div>
 <div class="licht"><button class="grey" onclick="$('importDatei').click()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M4 14v6h16v-6"/></svg>Buchungen aus Datei importieren (CSV)</button></div></div>
 <input type="file" id="importDatei" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden>
 </div>
@@ -130,7 +135,7 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <div id="neu" role="status" hidden><span></span><button></button></div>
 <p class="fuss"><a href="datenschutz.html">Datenschutz</a></p>
 <dialog id="katDialog">
-<h2>Kategorien</h2>
+<h2 tabindex="-1" autofocus>Kategorien</h2>
 <p>Entfernte Kategorien verschwinden aus der Auswahl. Bereits eingetragene Buchungen behalten sie.</p>
 <h3>Neue Kategorie</h3>
 <label for="katName">Name</label><input id="katName" maxlength="40" autocomplete="off">
@@ -142,7 +147,7 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <div id="katListe"></div>
 </dialog>
 <dialog id="katAendern">
-<h2>Kategorie bearbeiten</h2>
+<h2 tabindex="-1" autofocus>Kategorie bearbeiten</h2>
 <label for="katNeuName">Name</label><input id="katNeuName" maxlength="40" autocomplete="off">
 <label for="katNeuGruppe">Gruppe</label><select id="katNeuGruppe"></select>
 <p>Beides gilt auch für Buchungen, die du schon eingetragen hast.</p>
@@ -164,6 +169,12 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button id="gWeiter">Weiter</button>
 <button class="grey" onclick="$('gDialog').close()">Abbrechen</button>
 </dialog>
+<dialog id="anlDialog">
+<h2>Anleitung</h2>
+<p id="anlText" role="status"></p>
+<a class="knopf" id="anlLink" target="_blank" rel="noopener">Anleitung öffnen</a>
+<button class="grey" onclick="$('anlDialog').close()">Schließen</button>
+</dialog>
 <dialog id="importDialog">
 <h2>Buchungen importieren</h2>
 <div id="importInhalt"></div>
@@ -183,9 +194,13 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button class="grey" onclick="$('endeDialog').close()">Abbrechen</button>
 </dialog>
 <script>
-const VERSION=12.1; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0
+const VERSION=12.2; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0
 // Infokarte nach einem Update: je Version die Punkte, die sich für die Nutzer geändert haben. Neueste oben, bei jeder neuen Version ergänzen.
 const NEUES={
+ "12.2":[
+  "Neuer Knopf „Anleitung“: Er öffnet die Bedienungsanleitung. Mit Google-Anmeldung liegt sie danach auch als PDF in deinem Google Drive.",
+  "Bei „Kategorien bearbeiten“ klappt die Tastatur erst auf, wenn du in ein Feld tippst."
+ ],
  "12.1":[
   "Die App schließt sich mit der Zurücktaste erst nach Bestätigung (Android).",
   "Verrutschte Diagramme rücken bei der nächsten Übertragung wieder an die ursprüngliche Stelle.",
@@ -238,6 +253,8 @@ const KAT_ALT={"Lebensmittel & Haushalt":"Lebensmittel","Auto / Transport":"Auto
 const katNeu=k=>Object.hasOwn(KAT_ALT,k)&&!katFinden(k)&&katFinden(KAT_ALT[k])?KAT_ALT[k]:k;
 const MON=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const MONATE=MON;
+const ANLEITUNG="anleitung.pdf"; // liegt neben der App; bei jeder neuen Version mit aktualisieren
+let anleitungOeffnen=()=>window.open(ANLEITUNG,"_blank"); // google.js legt sie bei angemeldeten Nutzern zusätzlich in Google Drive ab
 let googleAbgleich=()=>{}; // setzt google.js. Muss direkt aus einem Fingertipp heraus aufgerufen werden.
 let daten=JSON.parse(localStorage.getItem("hb_daten")||"[]");
 const $=id=>document.getElementById(id);
@@ -262,6 +279,7 @@ document.addEventListener("visibilitychange",()=>{
 });
 $("datum").addEventListener("change",monatSetzen);
 $("kat").addEventListener("change",katSymbol);
+$("anleitung").onclick=()=>anleitungOeffnen();
 gruppenAuswahl($("kat"),katNeu(localStorage.getItem("hb_letzteKat")||"Lebensmittel"));
 // Mit Google-Tabelle bleiben nur das laufende und das vorige Jahr in der App (siehe google.js)
 const abJahresanfang=()=>(new Date().getFullYear()-1)+"-01-01";
