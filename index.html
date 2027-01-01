@@ -50,7 +50,8 @@ input::placeholder{color:#93a1ab;opacity:1}
 .feld{margin-top:6px}.feld input,.feld select{margin:0}
 .feld>svg{position:absolute;z-index:1;top:calc(var(--hoehe)/2);transform:translateY(-50%);left:14px;font-size:19px;color:#b9c6cd;pointer-events:none}
 .feld>svg+input,.feld>svg+select{padding-left:48px}.feld>svg.rechts{left:auto;right:16px}
-#betrag,#euroZeichen{font-size:30px;font-weight:700;color:var(--gruen)}#betrag::placeholder{color:var(--gruen);opacity:.75}
+#betrag,#euroZeichen{font-size:30px;font-weight:700;color:var(--text)}#betrag::placeholder{color:inherit;opacity:.75}
+.plus :is(#betrag,#euroZeichen){color:var(--gruen)}.minus :is(#betrag,#euroZeichen){color:var(--rot)}
 #euroZeichen{position:absolute;inset:0;padding:0 15px;line-height:var(--hoehe);white-space:pre;overflow:hidden;pointer-events:none}#euroZeichen span{visibility:hidden}
 button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:var(--hoehe);font:700 20px system-ui,sans-serif;padding:8px 12px;border:1px solid #ffffff40;border-radius:12px;width:100%;margin-top:18px;color:#fff;text-shadow:0 1px 3px #0009;background:linear-gradient(100deg,#14b887,#049a4c);box-shadow:0 0 16px #06bb5e59;cursor:pointer}
 button.grey{font-weight:600;text-shadow:none;border-color:var(--rand);box-shadow:none;background:var(--glas)}
@@ -123,7 +124,7 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <label for="kat">Kategorie</label><div class="feld licht"><svg id="katSymbol" viewBox="0 0 24 24" aria-hidden="true"></svg><select id="kat"></select></div>
 <button class="link" onclick="katDialogOeffnen()">Kategorien bearbeiten<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button>
 <label for="monat">Monat (automatisch, änderbar)</label><div class="feld licht"><select id="monat"></select></div>
-<label for="betrag">Betrag in €</label><div class="feld licht"><input id="betrag" inputmode="decimal" placeholder="0,00 €" autocomplete="off"><div id="euroZeichen" aria-hidden="true" hidden><span></span> €</div></div>
+<label for="betrag">Betrag in €</label><div class="feld licht" id="betragFeld"><input id="betrag" inputmode="decimal" placeholder="0,00 €" autocomplete="off"><div id="euroZeichen" aria-hidden="true" hidden><span></span> €</div></div>
 <button onclick="speichern()"><svg class="schein" viewBox="0 0 44 40" aria-hidden="true"><rect x="13" y="9" width="28" height="29" rx="3" fill="#f4fbf8" stroke="#fff"/><path d="M14 27h26M14 32.5h26M23 20v17M32 20v17" stroke="#8fb5a8" stroke-width="1.3"/><g transform="rotate(-5 17 15)"><rect x="2" y="6" width="31" height="18" rx="3" fill="#7fe3b4" stroke="#04603c" stroke-width="2"/><circle cx="17.5" cy="15" r="6.3" fill="#c9f7e0" stroke="none"/><path d="M20 12.7c-.5-.9-1.4-1.3-2.5-1.3-1.4 0-2.5.6-2.5 1.8 0 2.5 5 1.2 5 3.7 0 1.2-1.1 1.8-2.5 1.8-1.1 0-2-.4-2.5-1.3M17.5 9.7v10.6" stroke="#04603c" stroke-width="1.6"/><path d="M6.5 15h.01M28.5 15h.01" stroke="#04603c" stroke-width="2.5"/></g><path d="M31 11l3-4" stroke="#04603c" stroke-width="2"/><circle cx="35" cy="6" r="4.6" fill="#067a4b" stroke="#034a2d"/><circle cx="33.7" cy="4.6" r="1.1" fill="#8fe8c0" stroke="none"/></svg>Buchung speichern</button>
 </div>
 <div class="stand" id="stand">
@@ -187,6 +188,10 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button class="grey" id="kontoWeg">Kontostand entfernen</button>
 <button class="grey" onclick="$('einstDialog').close()">Abbrechen</button>
 </dialog>
+<dialog id="hinweisDialog">
+<h2 id="hinweisText" tabindex="-1" autofocus></h2>
+<button id="hinweisOk">OK</button>
+</dialog>
 <dialog id="loeschDialog">
 <h2>Buchung löschen?</h2>
 <p id="loeschText"></p>
@@ -226,9 +231,14 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button class="grey" onclick="$('endeDialog').close()">Abbrechen</button>
 </dialog>
 <script>
-const VERSION=12.3; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0
+const VERSION=12.4; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0
 // Infokarte nach einem Update: je Version die Punkte, die sich für die Nutzer geändert haben. Neueste oben, bei jeder neuen Version ergänzen.
 const NEUES={
+ "12.4":[
+  "Der Betrag ist beim Eintippen grün bei Einnahmen und rot bei Ausgaben.",
+  "Im Feld „Monat“ steht jetzt auch das Jahr, zu dem die Buchung zählt.",
+  "Fehlt der Betrag, sagt dir die App das jetzt in einem eigenen Fenster."
+ ],
  "12.3":[
   "Drei neue Kästen zeigen Einnahmen, Ausgaben und Saldo des laufenden Monats. Der Akku leert sich mit deinen Ausgaben.",
   "Was am Monatsende übrig ist oder fehlt, nimmt der Saldo in den nächsten Monat mit.",
@@ -276,6 +286,9 @@ function katSymbol(){
  const k=katFinden($("kat").value);
  const passt=k&&k.gruppe!=="Einnahmen"&&k.gruppe!=="Nur ausgelegt"&&SYMBOL_NAMEN.find(([r])=>r.test(k.name));
  $("katSymbol").innerHTML=SYMBOLE[passt?passt[1]:SYMBOL_GRUPPEN[k?.gruppe]||"etikett"];
+ // Farbe des Betrags wie in der Liste: Einnahme grün, Ausgabe rot, zählt nicht weiß
+ const r=richtung({kat:$("kat").value});
+ $("betragFeld").classList.toggle("plus",r>0);$("betragFeld").classList.toggle("minus",r<0);
 }
 function neueId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 let kategorien=JSON.parse(localStorage.getItem("hb_kategorien")||"null"); // [{id,name,gruppe,aktiv}]
@@ -306,7 +319,11 @@ function gruppenAuswahl(sel,wert){
 }
 MONATE.forEach(m=>$("monat").add(new Option(m,m)));
 function heute(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-function monatSetzen(){const m=parseInt($("datum").value.slice(5,7));if(m)$("monat").value=MONATE[m-1];}
+function monatSetzen(){
+ const m=parseInt($("datum").value.slice(5,7));if(!m)return;
+ $("monat").value=MONATE[m-1];
+ for(const o of $("monat").options)o.textContent=o.value+" "+$("datum").value.slice(0,4); // gespeichert wird nur der Monatsname, das Jahr kommt aus dem Datum
+}
 let vorgabe=heute(); // von der App eingesetztes Datum
 $("datum").value=vorgabe;monatSetzen();
 // Blieb die App über Mitternacht offen, das Datum nachziehen, außer es wurde von Hand geändert
@@ -526,10 +543,16 @@ function gespeichertZeigen(d){
  $("gespeichert").classList.add("an");
  clearTimeout(gespeichertZeit);gespeichertZeit=setTimeout(()=>$("gespeichert").classList.remove("an"),6000);
 }
+// Hinweis im Aussehen der App, danach gleich weiter im fehlenden Feld
+function hinweis(text,feld){
+ $("hinweisText").textContent=text;
+ $("hinweisOk").onclick=()=>{$("hinweisDialog").close();$(feld).focus();};
+ $("hinweisDialog").showModal();
+}
 function speichern(){
  const b=parseFloat($("betrag").value.replace(/\./g,"").replace(",","."));
- if(!$("datum").value){alert("Bitte Datum eingeben");return;}
- if(isNaN(b)||b<=0){alert("Bitte gültigen Betrag eingeben");return;}
+ if(!$("datum").value){hinweis("Du musst zuerst ein Datum eingeben","datum");return;}
+ if(isNaN(b)||b<=0){hinweis("Du musst zuerst einen Betrag eingeben","betrag");return;}
  daten.push({id:neueId(),datum:$("datum").value,
   beschr:$("beschr").value.trim(),kat:$("kat").value,monat:$("monat").value,betrag:b});
  localStorage.setItem("hb_letzteKat",$("kat").value);
