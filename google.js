@@ -209,9 +209,9 @@ async function abgleichen(){
   G.fertig=true;merken();
  }
  const name=id=>"'"+b.get(id).title.replaceAll("'","''")+"'!";
- const bereiche=[name(EINSTELLUNGEN)+"B6:D105",name(BUCHUNGEN)+"A2:F",...(b.has(DASHBOARD)?[name(DASHBOARD)+"J2"]:[])];
+ const bereiche=[name(EINSTELLUNGEN)+"B6:D105",name(BUCHUNGEN)+"A2:F"];
  const r=await api("GET",SHEETS+G.datei+"/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&"+bereiche.map(x=>"ranges="+encodeURIComponent(x)).join("&"));
- const [katAlt,buchAlt,jahr]=r.valueRanges.map(v=>v.values||[]);
+ const [katAlt,buchAlt]=r.valueRanges.map(v=>v.values||[]);
  const auffuellen=(z,n)=>Array.from({length:n},(_,i)=>z[i]??"");
  const alt=buchAlt.map(z=>auffuellen(z,6));while(alt.length&&alt.at(-1).every(w=>w===""))alt.pop();
 
@@ -228,8 +228,9 @@ async function abgleichen(){
   const von=i;while(i<laenge&&!gleich(alt[i]||leer,neu[i]||leer))i++;
   an.push(zellen(BUCHUNGEN,von+1,0,Array.from({length:i-von},(_,n)=>neu[von+n]||leer)));
  }
- const titel="Monatsbudget "+jahr?.[0]?.[0];
- if(jahr?.[0]?.[0]&&b.get(BUDGET)?.title.startsWith("Monatsbudget")&&b.get(BUDGET).title!==titel)an.push({updateSheetProperties:{properties:{sheetId:BUDGET,title:titel},fields:"title"}});
+ // Bis 12.4 stand das Jahr in der Lasche und war nach dem Umschalten in der Tabelle falsch. Es steht schon in der Überschrift des Blatts.
+ const titel="Monatsbudget";
+ if(/^Monatsbudget \d{4}$/.test(b.get(BUDGET)?.title)&&![...b.values()].some(s=>s.title.toLowerCase()===titel.toLowerCase()))an.push({updateSheetProperties:{properties:{sheetId:BUDGET,title:titel},fields:"title"}});
  an.push(...diagrammeRuecken(b.get(DASHBOARD)?.diagramme||[]));
  const done=Object.fromEntries(daten.map(d=>[d.id,stand(d)]));
  const kat=Object.fromEntries(kategorien.map(({id,name,gruppe,aktiv})=>[id,{name,gruppe,aktiv}]));
