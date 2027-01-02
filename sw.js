@@ -1,6 +1,6 @@
 // Zwischengespeichert werden nur die App-Dateien. Die Buchungen liegen im localStorage und sind davon unberührt.
 const PREFIX = "haushaltsbuch-";
-const CACHE = PREFIX + "v12.11";
+const CACHE = PREFIX + "v12.2";
 const DATEIEN = ["./", "google.js", "vorlage.json", "datenschutz.html", "manifest.webmanifest", "icons/app-192.png", "icons/app-512.png", "icons/app-maskable-512.png", "icons/app-apple-180.png"];
 
 self.addEventListener("install", e => {
@@ -33,6 +33,7 @@ async function laden(req) {
 }
 
 self.addEventListener("fetch", e => {
+  if (e.request.url.endsWith(".pdf")) return; // die Anleitung lädt der Browser selbst, stückweise und ohne Zwischenspeicher
   if (e.request.method !== "GET" || !e.request.url.startsWith(self.registration.scope)) return;
   e.respondWith(laden(e.request));
 });

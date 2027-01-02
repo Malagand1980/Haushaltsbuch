@@ -43,7 +43,7 @@ function anmelden(){
 // --- Google-Schnittstellen ---
 async function api(methode,url,daten){
  let a;
- try{a=await fetch(url,{method:methode,headers:{Authorization:"Bearer "+token,...(daten&&{"Content-Type":"application/json"})},body:daten&&JSON.stringify(daten)});}
+ try{a=await fetch(url,{method:methode,headers:{Authorization:"Bearer "+token,...(daten&&{"Content-Type":daten instanceof Blob?daten.type:"application/json"})},body:daten instanceof Blob?daten:daten&&JSON.stringify(daten)});}
  catch{throw fehler("netz");}
  if(a.ok)return a.json();
  if(a.status===401){token=null;throw fehler("abgelaufen");}
@@ -255,6 +255,35 @@ async function uebertragen(){
  catch(e){f=e;if(!e.code)console.error(e);}
  laeuft=false;zeigen(f);
 }
+// --- Anleitung ---
+// Legt die PDF in „Meine Ablage“ ab, höchstens einmal je Konto. Nach einem Update der App tauscht sie den Inhalt der vorhandenen Datei aus.
+async function anleitungAblegen(){
+ const suche="trashed=false and appProperties has { key='haushaltsbuch' and value='anleitung' }";
+ const [da]=(await api("GET",DRIVE+"?orderBy=createdTime&fields=files(id,appProperties)&q="+encodeURIComponent(suche))).files;
+ if(da&&+da.appProperties.version>=VERSION)return da.id;
+ const pdf=await fetch(ANLEITUNG,{cache:"no-cache"}).then(a=>{if(!a.ok)throw fehler("netz");return a.blob();},()=>{throw fehler("netz");});
+ const angaben={mimeType:"application/pdf",appProperties:{haushaltsbuch:"anleitung",version:String(VERSION)},...(!da&&{name:"Haushaltsbuch Bedienungsanleitung.pdf"})};
+ const grenze="haushaltsbuch"+neueId();
+ const inhalt=new Blob(["--"+grenze+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(angaben)+"\r\n--"+grenze+"\r\nContent-Type: application/pdf\r\n\r\n",pdf,"\r\n--"+grenze+"--"],{type:"multipart/related; boundary="+grenze});
+ return (await api(da?"PATCH":"POST",DRIVE.replace("/drive/","/upload/drive/")+(da?"/"+da.id:"")+"?uploadType=multipart&fields=id",inhalt)).id;
+}
+const anleitungDirekt=anleitungOeffnen;
+anleitungOeffnen=()=>{
+ if(!G.an){anleitungDirekt();return;}
+ $("anlText").textContent="Einen Moment, die Anleitung wird in deinem Google Drive gesucht …";$("anlLink").hidden=true;$("anlDialog").showModal();
+ $("anleitung").disabled=true;
+ const fertig=(text,ziel)=>{$("anlText").textContent=text;$("anlLink").href=ziel;$("anlLink").hidden=false;$("anleitung").disabled=false;};
+ anmelden().then(anleitungAblegen).then(id=>{
+  const ziel="https://drive.google.com/file/d/"+encodeURIComponent(id)+"/view";
+  fertig("Die Anleitung liegt als „Haushaltsbuch Bedienungsanleitung“ in deinem Google Drive.",ziel);
+  // Gleich öffnen. Lässt der Browser das nicht zu (etwa nach dem Google-Fenster), bleibt der Knopf im Fenster.
+  if(!$("anlDialog").open)return;
+  const w=window.open(ziel,"_blank");if(w){w.opener=null;$("anlDialog").close();}
+ }).catch(e=>{
+  if(!e.code)console.error(e);
+  fertig((GRUND[e.code]||"Google meldet einen Fehler"+(e.message?" ("+e.message+")":"")+".")+" Du kannst die Anleitung trotzdem hier öffnen.",ANLEITUNG);
+ });
+};
 googleAbgleich=()=>{if(G.an)anmelden().then(uebertragen).catch(zeigen);};
 
 // --- Anzeige ---
