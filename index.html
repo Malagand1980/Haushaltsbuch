@@ -231,7 +231,8 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button class="grey" onclick="$('endeDialog').close()">Abbrechen</button>
 </dialog>
 <script>
-const VERSION=12.5; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0
+const VERSION=12.5; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0. Kleine Korrektur dazwischen: 12.11 heißt 12.1.1
+const versionText=VERSION.toFixed(2).replace(/0$/,"").replace(/(\.\d)(\d)$/,"$1.$2");
 // Infokarte nach einem Update: je Version die Punkte, die sich für die Nutzer geändert haben. Neueste oben, bei jeder neuen Version ergänzen.
 const NEUES={
  "12.5":[
@@ -251,6 +252,9 @@ const NEUES={
  "12.2":[
   "Neuer Knopf „Anleitung“: Er öffnet die Bedienungsanleitung. Mit Google-Anmeldung liegt sie danach auch als PDF in deinem Google Drive.",
   "Bei „Kategorien bearbeiten“ klappt die Tastatur erst auf, wenn du in ein Feld tippst."
+ ],
+ "12.11":[
+  "Benennst du eine Kategorie um, kommt der neue Name jetzt auch auf deinen anderen Geräten an."
  ],
  "12.1":[
   "Die App schließt sich mit der Zurücktaste erst nach Bestätigung (Android).",
@@ -448,6 +452,15 @@ function katHinzufuegen(){
  kategorien.push({id:neueId(),name,gruppe:$("katGruppe").value,aktiv:true});
  $("katName").value="";katGeaendert();$("katOk").textContent="✓ „"+name+"“ ist hinzugefügt.";
 }
+// Auch für Umbenennungen, die google.js von einem anderen Gerät übernimmt
+function katUmbenennen(k,name){
+ const alt=k.name;
+ if(k===katSonstige())localStorage.setItem("hb_sonstige",k.id);
+ k.name=name;
+ daten.forEach(d=>{if(d.kat===alt)d.kat=name;});sichern();
+ Object.values(vorschl).forEach(v=>{if(v.kat===alt)v.kat=name;});localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
+ if(localStorage.getItem("hb_letzteKat")===alt)localStorage.setItem("hb_letzteKat",name);
+}
 function katBearbeiten(id){
  const k=kategorien.find(k=>k.id===id);
  if(!$("katNeuGruppe").options.length)$("katNeuGruppe").append(...gruppenOptionen());
@@ -457,13 +470,7 @@ function katBearbeiten(id){
   $("katNeuFehler").textContent=fehler;if(fehler)return;
   const alt=k.name,gewaehlt=$("kat").value,geaendert=name!==alt||$("katNeuGruppe").value!==k.gruppe;
   k.gruppe=$("katNeuGruppe").value;
-  if(name!==alt){
-   if(k===katSonstige())localStorage.setItem("hb_sonstige",k.id);
-   k.name=name;
-   daten.forEach(d=>{if(d.kat===alt)d.kat=name;});sichern();
-   Object.values(vorschl).forEach(v=>{if(v.kat===alt)v.kat=name;});localStorage.setItem("hb_beschreibungen",JSON.stringify(vorschl));
-   if(localStorage.getItem("hb_letzteKat")===alt)localStorage.setItem("hb_letzteKat",name);
-  }
+  if(name!==alt)katUmbenennen(k,name);
   $("katAendern").close();
   if(geaendert){katGeaendert();if(gewaehlt===alt){$("kat").value=name;katSymbol();}}
  };
@@ -571,7 +578,7 @@ function loeschen(id){
 }
 function anzeigen(){
  standZeigen();
- $("info").textContent=daten.length+" Buchung(en) gespeichert · Version\u00a0"+VERSION.toFixed(1);
+ $("info").textContent=daten.length+" Buchung(en) gespeichert · Version\u00a0"+versionText;
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
  $("liste").innerHTML=s.slice(0,10).map(zeile).join("")||"<p>Noch keine Buchungen.</p>";
@@ -770,7 +777,7 @@ function neuMelden(text,knopf,aktion){
 {const gesehen=+(localStorage.getItem("hb_neues")||12),merken=()=>localStorage.setItem("hb_neues",VERSION);
 const punkte=Object.keys(NEUES).filter(v=>+v>gesehen&&+v<=VERSION).sort((a,b)=>b-a).flatMap(v=>NEUES[v]);
 if(punkte.length&&(localStorage.getItem("hb_neues")||localStorage.getItem("hb_version")||daten.length)){
- $("neuesVersion").textContent="Du nutzt jetzt Version "+VERSION.toFixed(1)+". Das hat sich geändert:";
+ $("neuesVersion").textContent="Du nutzt jetzt Version "+versionText+". Das hat sich geändert:";
  $("neuesListe").replaceChildren(...punkte.map(t=>{const li=document.createElement("li");li.textContent=t;return li;}));
  $("neuesDialog").addEventListener("close",merken);
  $("neuesDialog").showModal();
@@ -778,7 +785,7 @@ if(punkte.length&&(localStorage.getItem("hb_neues")||localStorage.getItem("hb_ve
 if("serviceWorker" in navigator){
  // Neue Version, während die App noch offen ist oder im Hintergrund war
  navigator.serviceWorker.addEventListener("controllerchange",async()=>{
-  const da=Math.max(0,...(await caches.keys()).map(n=>+/^haushaltsbuch-v(\d+(?:\.\d)?)$/.exec(n)?.[1]||0));
+  const da=Math.max(0,...(await caches.keys()).map(n=>+/^haushaltsbuch-v(\d+(?:\.\d+)?)$/.exec(n)?.[1]||0));
   if(da>VERSION)neuMelden("Marcel hat ein neues Update hochgeladen.","Jetzt laden",()=>location.reload());
  });
  navigator.serviceWorker.register("sw.js").then(reg=>{
