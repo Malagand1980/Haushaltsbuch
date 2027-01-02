@@ -105,6 +105,7 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 #katFertig{position:sticky;top:-16px;z-index:2;padding:16px 0 12px;background:var(--karte)}#katFertig button{margin:0} /* bleibt beim Scrollen der Liste oben stehen */
 #altHinweis{color:var(--leise);font-size:14px;margin:12px 0 0}
 .fehler{color:var(--rot)!important}
+#frageText{white-space:pre-line}#frageTitel,#frageText{overflow-wrap:anywhere}
 #loeschText{font-size:18px!important;font-weight:600;color:var(--text)!important}
 .monat>summary{padding:14px 12px!important;margin-top:9px;border:1px solid var(--linie);border-radius:11px;color:var(--text)!important}.monat>summary small{color:var(--leise);font-size:14px;margin-left:6px}
 #aeltere summary{padding:18px 0 8px;color:var(--blau);font-size:17px;cursor:pointer}
@@ -192,6 +193,12 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <h2 id="hinweisText" tabindex="-1" autofocus></h2>
 <button id="hinweisOk">OK</button>
 </dialog>
+<dialog id="frageDialog" aria-describedby="frageText">
+<h2 id="frageTitel" tabindex="-1" autofocus></h2>
+<p id="frageText"></p>
+<button id="frageJa"></button>
+<button class="grey" id="frageNein"></button>
+</dialog>
 <dialog id="loeschDialog">
 <h2>Buchung löschen?</h2>
 <p id="loeschText"></p>
@@ -231,10 +238,13 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button class="grey" onclick="$('endeDialog').close()">Abbrechen</button>
 </dialog>
 <script>
-const VERSION=12.5; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0. Kleine Korrektur dazwischen: 12.11 heißt 12.1.1
+const VERSION=12.6; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0. Kleine Korrektur dazwischen: 12.11 heißt 12.1.1
 const versionText=VERSION.toFixed(2).replace(/0$/,"").replace(/(\.\d)(\d)$/,"$1.$2");
 // Infokarte nach einem Update: je Version die Punkte, die sich für die Nutzer geändert haben. Neueste oben, bei jeder neuen Version ergänzen.
 const NEUES={
+ "12.6":[
+  "Alle Meldungen und Rückfragen erscheinen jetzt im Aussehen der App."
+ ],
  "12.5":[
   "In deiner Google-Tabelle heißt das Blatt unten jetzt nur noch „Monatsbudget“. Das Jahr steht oben in der Überschrift."
  ],
@@ -476,11 +486,12 @@ function katBearbeiten(id){
  };
  $("katAendern").showModal();
 }
-function katEntfernen(id){
+async function katEntfernen(id){
  const k=kategorien.find(k=>k.id===id);
- if(kategorien.filter(k=>k.aktiv).length===1){alert("Die letzte Kategorie kann nicht entfernt werden.");return;}
- if(!confirm("„"+k.name+"“ aus der Auswahl entfernen? Vorhandene Buchungen bleiben erhalten."))return;
- k.aktiv=false;katGeaendert();
+ if(kategorien.filter(k=>k.aktiv).length===1){fragen("Die letzte Kategorie kann nicht entfernt werden.");return;}
+ if(!await fragen("„"+k.name+"“ aus der Auswahl entfernen?","Vorhandene Buchungen bleiben erhalten.","Entfernen","Abbrechen"))return;
+ const jetzt=kategorien.find(k=>k.id===id);if(!jetzt)return; // eine Übertragung kann die Liste inzwischen neu aufgebaut haben
+ jetzt.aktiv=false;katGeaendert();
 }
 function katZurueck(id){kategorien.find(k=>k.id===id).aktiv=true;katGeaendert();}
 // Setzt das €-Zeichen direkt hinter den eingetippten Betrag
@@ -552,6 +563,21 @@ function gespeichertZeigen(d){
  info.textContent=d.datum<abJahresanfang()&&!$("gJetzt").hidden?"Buchungen vor "+abJahresanfang().slice(0,4)+" stehen nach dem Übertragen nur in deiner Google-Tabelle.":diesen?"Du hast diesen Monat "+summe+" ausgegeben.":"Du hast im "+d.monat+" "+jahr+" "+summe+" ausgegeben.";
  $("gespeichert").classList.add("an");
  clearTimeout(gespeichertZeit);gespeichertZeit=setTimeout(()=>$("gespeichert").classList.remove("an"),6000);
+}
+// Ersatz für alert und confirm im Aussehen der App. Ohne „nein“ nur ein Hinweis mit OK. Ergebnis: true nur beim Tippen auf „ja“,
+// Zurücktaste und Esc gelten als Nein. Mehrere Meldungen warten aufeinander, damit keine die Knöpfe einer offenen übernimmt.
+let letzteFrage=Promise.resolve();
+function fragen(titel,text="",ja="OK",nein=""){
+ return letzteFrage=letzteFrage.then(()=>new Promise(fertig=>{
+  let antwort=false;
+  $("frageTitel").textContent=titel;$("frageText").textContent=text;$("frageText").hidden=!text;
+  $("frageJa").textContent=ja;$("frageJa").className=nein?"rot":"";
+  $("frageNein").textContent=nein;$("frageNein").hidden=!nein;
+  $("frageJa").onclick=()=>{antwort=true;$("frageDialog").close();};
+  $("frageNein").onclick=()=>$("frageDialog").close();
+  $("frageDialog").addEventListener("close",()=>fertig(antwort),{once:true});
+  $("frageDialog").showModal();
+ }));
 }
 // Hinweis im Aussehen der App, danach gleich weiter im fehlenden Feld
 function hinweis(text,feld){
@@ -691,10 +717,10 @@ let importDaten=null;
 $("importDatei").addEventListener("change",async e=>{
  const datei=e.target.files[0];if(!datei)return;
  const puffer=await datei.arrayBuffer();e.target.value="";
- if(new Uint8Array(puffer.slice(0,2)).join()==="80,75"){alert("Das ist eine Excel-Datei. Bitte in Excel mit „Speichern unter“ als CSV speichern und diese Datei auswählen.");return;}
+ if(new Uint8Array(puffer.slice(0,2)).join()==="80,75"){fragen("Das ist eine Excel-Datei.","Bitte in Excel mit „Speichern unter“ als CSV speichern und diese Datei auswählen.");return;}
  importDaten=dateiLesen(csvText(puffer));
- if(!importDaten){alert("In dieser Datei wurden keine Buchungen gefunden. Sie braucht eine Kopfzeile mit mindestens „Datum“ und „Betrag“.");return;}
- if(!importDaten.liste.length){alert("Keine Buchungen in der Datei."+(importDaten.fehler?" "+importDaten.fehler+" Zeile(n) nicht lesbar.":""));return;}
+ if(!importDaten){fragen("In dieser Datei wurden keine Buchungen gefunden.","Sie braucht eine Kopfzeile mit mindestens „Datum“ und „Betrag“.");return;}
+ if(!importDaten.liste.length){fragen("Keine Buchungen in der Datei.",(importDaten.fehler?importDaten.fehler+" Zeile(n) nicht lesbar.":""));return;}
  importZeigen();
 });
 function importZeigen(){
@@ -737,7 +763,7 @@ function importZeigen(){
   katSichern();gruppenAuswahl($("kat"),$("kat").value);
   const n=importUebernehmen(neu);
   $("importDialog").close();importDaten=null;googleAbgleich();
-  alert(n+" Buchung(en) importiert, "+(liste.length-n)+" waren schon vorhanden.");
+  fragen(n+" Buchung(en) importiert",(liste.length-n)+" waren schon vorhanden.");
  };
  $("importDialog").showModal();
 }
