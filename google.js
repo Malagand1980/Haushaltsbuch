@@ -96,15 +96,39 @@ function ausZeile(z){
  return {id:String(id).trim(),datum,beschr:String(beschr).trim(),kat:String(kat).trim(),monat:MON.includes(monat)?monat:MON[+datum.slice(5,7)-1],betrag:Math.round(betrag*100)/100};
 }
 
+// Eine früher abgeglichene Kategorie steht nicht mehr in der Tabelle: Ein anderes Gerät hat sie umbenannt. Den neuen Namen verraten
+// die hier unveränderten Buchungen, die in der Tabelle jetzt unter einer hier noch unbekannten Kategorie stehen.
+function neuerKatName(alt,tab,buchungen){
+ const inApp=new Map(daten.filter(d=>d.kat===alt&&G.done[d.id]===stand(d)).map(d=>[d.id,d])),anzahl={};
+ for(const z of buchungen){
+  const name=String(z[2]).trim();
+  if(name!==alt&&inApp.has(String(z[5]).trim())&&tab.some(t=>t.name===name)&&(!katFinden(name)||katFinden(name).name===alt))anzahl[name]=(anzahl[name]||0)+1;
+ }
+ return Object.keys(anzahl).sort((a,b)=>anzahl[b]-anzahl[a])[0];
+}
+// Übernimmt die Umbenennung. Auch G.done, sonst gälten die Buchungen als in der App geändert und überschrieben die Tabelle.
+function umbenennungHolen(k,name){
+ const alt=k.name,gewaehlt=$("kat").value===alt,gleich=daten.filter(d=>d.kat===alt&&G.done[d.id]===stand(d));
+ katUmbenennen(k,name);
+ for(const d of gleich)G.done[d.id]=stand(d);
+ G.kat[k.id]={...G.kat[k.id],name};merken();
+ if(gewaehlt)gruppenAuswahl($("kat"),name);
+}
 // Gleicht die Kategorien ab. Ergebnis: neuer Inhalt für Einstellungen!B6:D105 und Umbenennungen [alt, neu]
-function kategorienAbgleichen(zeilen){
+function kategorienAbgleichen(zeilen,buchungen){
  const tab=zeilen.filter(z=>String(z[0]||"").trim()).map(z=>({name:String(z[0]).trim(),gruppe:GRUPPEN.includes(z[1])?z[1]:"Variable Kosten",aktiv:z[2]!=="nein"}));
  const suche=name=>tab.find(t=>t.name.toLowerCase()===name.toLowerCase());
- const umbenannt=[];
+ const umbenannt=[],bekannt=tab.length>0;
  // Neues Handy ohne Buchungen: die Kategorien aus der Tabelle statt der Startliste nehmen
  if(tab.length&&!daten.length&&!Object.keys(G.kat).length)kategorien=[];
- for(const k of kategorien){
+ for(const k of [...kategorien]){
   const vor=G.kat[k.id];
+  if(vor&&vor.name===k.name&&bekannt&&!tab.some(t=>t.name===k.name)){ // hier unverändert, in der Tabelle weg
+   const name=suche(k.name)?.name||neuerKatName(k.name,tab,buchungen);
+   if(name){umbenannt.push([k.name,name]);umbenennungHolen(k,name);}
+   // Ohne Buchungen ist der neue Name nicht zu erkennen: Die alte Kategorie geht, die neue kommt unten dazu
+   else if(!buchungen.some(z=>String(z[2]).trim()===k.name)&&!daten.some(d=>d.kat===k.name&&G.done[d.id]!==stand(d))){kategorien=kategorien.filter(x=>x!==k);continue;}
+  }
   if(vor&&vor.name!==k.name){const t=suche(vor.name);umbenannt.push([vor.name,k.name]);if(t&&!suche(k.name))t.name=k.name;}
   const t=suche(k.name);
   if(!t){tab.push({name:k.name,gruppe:k.gruppe,aktiv:k.aktiv});continue;}
@@ -192,7 +216,7 @@ async function abgleichen(){
  const alt=buchAlt.map(z=>auffuellen(z,6));while(alt.length&&alt.at(-1).every(w=>w===""))alt.pop();
 
  // Ab hier bis zum Absenden ohne Pause, damit keine Eingabe dazwischenkommt
- const {inhalt,umbenannt}=kategorienAbgleichen(katAlt);
+ const {inhalt,umbenannt}=kategorienAbgleichen(katAlt,alt);
  const neu=buchungenAbgleichen(alt,umbenannt),an=[];
  katSichern();sichern();gruppenAuswahl($("kat"),$("kat").value);anzeigen();
  const gleich=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
@@ -261,7 +285,7 @@ async function anleitungAblegen(){
  const [da]=(await api("GET",DRIVE+"?orderBy=createdTime&fields=files(id,appProperties)&q="+encodeURIComponent(suche))).files;
  if(da&&+da.appProperties.version>=VERSION)return da.id;
  const pdf=await fetch(ANLEITUNG,{cache:"no-cache"}).then(a=>{if(!a.ok)throw fehler("netz");return a.blob();},()=>{throw fehler("netz");});
- const angaben={mimeType:"application/pdf",appProperties:{haushaltsbuch:"anleitung",version:VERSION.toFixed(1)},...(!da&&{name:"Haushaltsbuch Bedienungsanleitung.pdf"})};
+ const angaben={mimeType:"application/pdf",appProperties:{haushaltsbuch:"anleitung",version:String(VERSION)},...(!da&&{name:"Haushaltsbuch Bedienungsanleitung.pdf"})};
  return hochladen(da?.id,angaben,pdf);
 }
 const anleitungDirekt=anleitungOeffnen;
