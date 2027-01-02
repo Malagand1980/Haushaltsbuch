@@ -147,10 +147,20 @@ function warAbgeglichen(d,umbenannt){
 }
 // Fehlen auffällig viele, wurde die Tabelle vielleicht versehentlich geleert. Beim ersten Mal nach der Umstellung auf
 // Version 11 immer fragen, denn bis dahin konnten Buchungen unbemerkt in der Tabelle fehlen.
-function loeschenErlaubt(weg){
- if(G.loeschen&&weg.length<=5)return true;
+// Die Frage kommt erst nach der Übertragung. Bis zur Antwort bleiben diese Buchungen in App, Tabelle und G.done, wie sie sind.
+const loeschenErlaubt=weg=>G.loeschen&&weg.size<=5;
+let ungeklaert=new Set(),fragt=false;
+async function ungeklaertFragen(){
+ if(fragt)return;
+ fragt=true;melden("Einige Buchungen fehlen in der Google-Tabelle.");
+ const ids=ungeklaert,weg=daten.filter(d=>ids.has(d.id)),eine=weg.length===1;
  const liste=weg.slice(0,5).map(d=>datumDE(d.datum)+" "+(d.beschr||d.kat)+", "+euro(d.betrag)).join("\n")+(weg.length>5?"\n…":"");
- return confirm((weg.length===1?"Eine Buchung aus der App steht":weg.length+" Buchungen aus der App stehen")+" nicht mehr in der Google-Tabelle:\n\n"+liste+"\n\nOK: auch in der App löschen.\nAbbrechen: behalten und wieder in die Tabelle eintragen.");
+ const ja=await fragen((eine?"Eine Buchung aus der App steht":weg.length+" Buchungen aus der App stehen")+" nicht mehr in der Google-Tabelle",
+  liste+"\n\nBeim Behalten "+(eine?"wird sie":"werden sie")+" wieder in die Tabelle eingetragen.","Auch in der App löschen","Behalten");
+ fragt=false;
+ if(ja){daten=daten.filter(d=>!ids.has(d.id));sichern();anzeigen();}
+ else{for(const id of ids)delete G.done[id];merken();} // gelten damit als neu
+ googleAbgleich();
 }
 // Gleicht die Buchungen ab. Ergebnis: neuer Inhalt für Buchungen!A2:F
 function buchungenAbgleichen(alt,umbenannt){
@@ -174,8 +184,8 @@ function buchungenAbgleichen(alt,umbenannt){
   zeilen.push(z);
  }
  const fehlt=[...inApp.values()].filter(d=>!gesehen.has(d.id)),weg=new Set(fehlt.filter(d=>warAbgeglichen(d,umbenannt)));
- if(weg.size&&!loeschenErlaubt([...weg]))weg.clear();
- if(weg.size)daten=daten.filter(d=>!weg.has(d));
+ ungeklaert=new Set(loeschenErlaubt(weg)?[]:[...weg].map(d=>d.id));
+ if(!ungeklaert.size)daten=daten.filter(d=>!weg.has(d));
  for(const d of fehlt)if(!weg.has(d))zeilen.push(alsZeile(d));
  // Nach Datum ordnen, gleiche Tage bleiben in ihrer Reihenfolge, Zeilen ohne Datum stehen unten
  const tag=z=>typeof z[0]==="number"?z[0]:Infinity;
@@ -239,12 +249,12 @@ async function abgleichen(){
   // Nur merken, was wirklich angekommen ist: Überträgt ein zweites Gerät gleichzeitig, kann es eine Zeile überschreiben
   const da=await api("GET",SHEETS+G.datei+"/values/"+encodeURIComponent(name(BUCHUNGEN)+"F2:F"));
   const ids=new Set((da.values||[]).map(z=>String(z[0]??"").trim()));
-  for(const id of Object.keys(done))if(!ids.has(id))delete done[id];
+  for(const id of Object.keys(done))if(!ids.has(id)&&!ungeklaert.has(id))delete done[id];
  }
- G.done=done;G.kat=kat;G.loeschen=true;localStorage.removeItem("hb_altGeloescht");
+ G.done=done;G.kat=kat;G.loeschen=!ungeklaert.size;localStorage.removeItem("hb_altGeloescht");
  // Die App behält nur das laufende und das vorige Jahr. Ältere Buchungen nimmt sie erst heraus, wenn sie nachweislich so in der
  // Tabelle stehen. Reihenfolge wichtig: Fehlte die Buchung vor ihrem Eintrag in G.done, gälte sie als gelöscht.
- const weg=new Set(daten.filter(d=>d.datum<abJahresanfang()&&G.done[d.id]===stand(d)));
+ const weg=new Set(daten.filter(d=>d.datum<abJahresanfang()&&G.done[d.id]===stand(d)&&!ungeklaert.has(d.id)));
  if(weg.size){for(const d of weg)delete G.done[d.id];G.alt=true;}
  merken();
  if(weg.size){saldoAltMerken([...weg]);daten=daten.filter(d=>!weg.has(d));sichern();anzeigen();}
@@ -255,6 +265,7 @@ async function uebertragen(){
  try{do{nochmal=false;melden("Wird in deine Google-Tabelle übertragen …");await abgleichen();await kontoAbgleichen();}while(nochmal&&nr===abgemeldet);}
  catch(e){f=e;if(!e.code)console.error(e);}
  laeuft=false;zeigen(f);
+ if(!f&&G.an&&ungeklaert.size)ungeklaertFragen();
 }
 // Lädt eine Datei samt Angaben hoch: mit id wird der Inhalt ausgetauscht, sonst entsteht eine neue
 async function hochladen(id,angaben,inhalt){
@@ -341,8 +352,8 @@ $("gWeiter").onclick=()=>{
  }).catch(zeigen);
 };
 $("gJetzt").onclick=googleAbgleich;
-$("gAus").onclick=()=>{
- if(!confirm("Von Google abmelden? Neue Buchungen bleiben dann nur auf diesem Gerät. Die Tabelle und die Buchungen in der App bleiben erhalten."))return;
+$("gAus").onclick=async()=>{
+ if(!await fragen("Von Google abmelden?","Neue Buchungen bleiben dann nur auf diesem Gerät. Die Tabelle und die Buchungen in der App bleiben erhalten.","Abmelden","Abbrechen"))return;
  // Tabelle und Stand bleiben gemerkt, damit beim nächsten Anmelden auch zwischenzeitliche Löschungen ankommen
  token=null;abgemeldet++;G.an=false;merken();zeigen();
 };
