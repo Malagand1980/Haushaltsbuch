@@ -16,6 +16,20 @@ svg{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-wi
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;font-size:clamp(20px,6.2vw,25px);font-weight:700;border-bottom:1px solid var(--linie)}
 header span{display:flex;align-items:center;gap:10px}header svg{color:var(--gruen);filter:drop-shadow(0 0 6px #4fd1a580)}
 header small{font-size:13px;font-weight:400;color:#8c99a3;white-space:nowrap}
+#zahnrad{width:44px;min-height:44px;margin:-8px 0 -8px -4px;padding:0;background:none;border:0;box-shadow:none;color:#b9c6cd}#zahnrad svg{color:inherit;filter:none;font-size:22px}
+@media(max-width:400px){header{gap:4px;padding-inline:14px;font-size:5.8vw}header span{gap:8px}#zahnrad{margin-inline:-6px}header small{font-size:12px}}
+@media(max-width:350px){header{gap:0;padding-inline:12px;font-size:19px}header span{gap:6px}header small{font-size:11px}#zahnrad{margin-inline:-6px}}
+/* Anzeigekästen Einnahmen, Saldo, Ausgaben */
+.stand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:26px 12px}
+.stand>div{min-height:112px;padding:13px 6px 12px;border:1px solid var(--rand);border-radius:12px;background:var(--glas);display:flex;flex-direction:column;align-items:center;text-align:center}
+.stand span{font-size:15px;color:var(--leise)}.stand small{font-size:13px;color:#8c99a3;line-height:1.3}
+.stand strong{font-size:clamp(15px,4.7vw,21px);white-space:nowrap;margin:auto 0}.stand strong.lang{font-size:clamp(12px,3.6vw,17px)}
+.plus{color:var(--gruen)}.minus{color:var(--rot)}
+.akku{position:relative;width:78%;height:22px;padding:3px;border:2px solid #c5d0d6;border-radius:6px}
+.akku::after{content:"";position:absolute;right:-7px;top:4px;width:4px;height:10px;border-radius:0 3px 3px 0;background:#c5d0d6}
+.akku i{display:block;height:100%;border-radius:2px}
+#konto{font-size:26px;color:var(--gruen)}#konto::placeholder{color:var(--gruen);opacity:.75}
+.haken{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:17px}.haken input{width:22px;height:22px;margin:0;accent-color:#12a56f}
 .card{background:linear-gradient(115deg,#0d1721,#071a23 55%,#03262b);margin:14px 12px;padding:16px 14px;border-radius:14px;border:1px solid var(--linie)}
 .card>b{display:block;font-size:19px}
 label{display:block;font-size:15px;color:var(--leise);margin-top:14px}
@@ -36,7 +50,8 @@ input::placeholder{color:#93a1ab;opacity:1}
 .feld{margin-top:6px}.feld input,.feld select{margin:0}
 .feld>svg{position:absolute;z-index:1;top:calc(var(--hoehe)/2);transform:translateY(-50%);left:14px;font-size:19px;color:#b9c6cd;pointer-events:none}
 .feld>svg+input,.feld>svg+select{padding-left:48px}.feld>svg.rechts{left:auto;right:16px}
-#betrag,#euroZeichen{font-size:30px;font-weight:700;color:var(--gruen)}#betrag::placeholder{color:var(--gruen);opacity:.75}
+#betrag,#euroZeichen{font-size:30px;font-weight:700;color:var(--text)}#betrag::placeholder{color:inherit;opacity:.75}
+.plus :is(#betrag,#euroZeichen){color:var(--gruen)}.minus :is(#betrag,#euroZeichen){color:var(--rot)}
 #euroZeichen{position:absolute;inset:0;padding:0 15px;line-height:var(--hoehe);white-space:pre;overflow:hidden;pointer-events:none}#euroZeichen span{visibility:hidden}
 button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:var(--hoehe);font:700 20px system-ui,sans-serif;padding:8px 12px;border:1px solid #ffffff40;border-radius:12px;width:100%;margin-top:18px;color:#fff;text-shadow:0 1px 3px #0009;background:linear-gradient(100deg,#14b887,#049a4c);box-shadow:0 0 16px #06bb5e59;cursor:pointer}
 button.grey{font-weight:600;text-shadow:none;border-color:var(--rand);box-shadow:none;background:var(--glas)}
@@ -99,7 +114,7 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 #vorschlagBox div.aktiv,#vorschlagBox div:active{background:#1d4a4c}
 #vorschlagBox small{color:var(--leise);font-size:14px;margin-left:6px}
 </style></head><body>
-<header><span><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="15" cy="6" rx="6" ry="2.6"/><path d="M9 6v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6V6M21 10v4c0 1.4-2.7 2.6-6 2.6"/><ellipse cx="9" cy="14" rx="6" ry="2.6"/><path d="M3 14v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6v-4"/></svg>Haushaltsbuch</span><small>© Marcel Diez</small></header>
+<header><span><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="15" cy="6" rx="6" ry="2.6"/><path d="M9 6v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6V6M21 10v4c0 1.4-2.7 2.6-6 2.6"/><ellipse cx="9" cy="14" rx="6" ry="2.6"/><path d="M3 14v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6v-4"/></svg>Haushaltsbuch<button id="zahnrad" aria-label="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.08-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.8-1.17V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 1.17 2.8H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></span><small>© Marcel Diez</small></header>
 <div class="card">
 <b>Buchung eintragen</b>
 <label for="datum">Datum</label><div class="feld licht"><input type="date" id="datum"><svg viewBox="0 0 24 24" aria-hidden="true" class="rechts"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg></div>
@@ -109,8 +124,13 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <label for="kat">Kategorie</label><div class="feld licht"><svg id="katSymbol" viewBox="0 0 24 24" aria-hidden="true"></svg><select id="kat"></select></div>
 <button class="link" onclick="katDialogOeffnen()">Kategorien bearbeiten<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button>
 <label for="monat">Monat (automatisch, änderbar)</label><div class="feld licht"><select id="monat"></select></div>
-<label for="betrag">Betrag in €</label><div class="feld licht"><input id="betrag" inputmode="decimal" placeholder="0,00 €" autocomplete="off"><div id="euroZeichen" aria-hidden="true" hidden><span></span> €</div></div>
+<label for="betrag">Betrag in €</label><div class="feld licht" id="betragFeld"><input id="betrag" inputmode="decimal" placeholder="0,00 €" autocomplete="off"><div id="euroZeichen" aria-hidden="true" hidden><span></span> €</div></div>
 <button onclick="speichern()"><svg class="schein" viewBox="0 0 44 40" aria-hidden="true"><rect x="13" y="9" width="28" height="29" rx="3" fill="#f4fbf8" stroke="#fff"/><path d="M14 27h26M14 32.5h26M23 20v17M32 20v17" stroke="#8fb5a8" stroke-width="1.3"/><g transform="rotate(-5 17 15)"><rect x="2" y="6" width="31" height="18" rx="3" fill="#7fe3b4" stroke="#04603c" stroke-width="2"/><circle cx="17.5" cy="15" r="6.3" fill="#c9f7e0" stroke="none"/><path d="M20 12.7c-.5-.9-1.4-1.3-2.5-1.3-1.4 0-2.5.6-2.5 1.8 0 2.5 5 1.2 5 3.7 0 1.2-1.1 1.8-2.5 1.8-1.1 0-2-.4-2.5-1.3M17.5 9.7v10.6" stroke="#04603c" stroke-width="1.6"/><path d="M6.5 15h.01M28.5 15h.01" stroke="#04603c" stroke-width="2.5"/></g><path d="M31 11l3-4" stroke="#04603c" stroke-width="2"/><circle cx="35" cy="6" r="4.6" fill="#067a4b" stroke="#034a2d"/><circle cx="33.7" cy="4.6" r="1.1" fill="#8fe8c0" stroke="none"/></svg>Buchung speichern</button>
+</div>
+<div class="stand" id="stand">
+<div class="licht"><span>Einnahmen</span><strong class="plus" id="standEin"></strong><small></small></div>
+<div class="licht"><span>Saldo</span><strong id="standSaldo" hidden></strong><div class="akku" id="akku" role="img" hidden><i></i></div></div>
+<div class="licht"><span>Ausgaben</span><strong class="minus" id="standAus"></strong><small></small></div>
 </div>
 <div class="card" id="gKarte" hidden>
 <b>Google-Tabelle</b>
@@ -155,6 +175,23 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button id="katNeuSpeichern">Speichern</button>
 <button class="grey" onclick="$('katAendern').close()">Abbrechen</button>
 </dialog>
+<dialog id="einstDialog">
+<h2 tabindex="-1" autofocus>Einstellungen</h2>
+<label for="konto">Kontostand</label><div class="feld licht"><input id="konto" inputmode="decimal" placeholder="0,00 €" autocomplete="off"></div>
+<label class="haken"><input type="checkbox" id="kontoMinus">Konto ist im Minus</label>
+<p class="fehler" id="kontoFehler" role="alert"></p>
+<p id="kontoDa"></p>
+<p>Trag hier einmal ein, wie viel gerade wirklich auf deinem Konto ist. Ab dann rechnet die App von diesem Betrag aus weiter.</p>
+<p>Damit der Saldo stimmt, musst du jede Buchung eintragen, auch Daueraufträge und Lastschriften. Ohne Kontostand rechnet die App nur mit deinen eingetragenen Einnahmen und Ausgaben.</p>
+<p>Mit Google-Anmeldung gilt er auf allen deinen Geräten. Dafür liegt er in einer eigenen kleinen Datei in deinem Google Drive, nicht in der Tabelle.</p>
+<button id="kontoSpeichern">Speichern</button>
+<button class="grey" id="kontoWeg">Kontostand entfernen</button>
+<button class="grey" onclick="$('einstDialog').close()">Abbrechen</button>
+</dialog>
+<dialog id="hinweisDialog">
+<h2 id="hinweisText" tabindex="-1" autofocus></h2>
+<button id="hinweisOk">OK</button>
+</dialog>
 <dialog id="loeschDialog">
 <h2>Buchung löschen?</h2>
 <p id="loeschText"></p>
@@ -194,10 +231,21 @@ dialog .row{font-size:18px}.row .name{flex:1}.row .name+span{display:flex}.row .
 <button class="grey" onclick="$('endeDialog').close()">Abbrechen</button>
 </dialog>
 <script>
-const VERSION=12.2; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0. Kleine Korrektur dazwischen: 12.11 heißt 12.1.1
+const VERSION=12.4; // bei jeder Änderung zusammen mit CACHE in sw.js erhöhen: 12.0, 12.1 bis 12.9, dann 13.0. Kleine Korrektur dazwischen: 12.11 heißt 12.1.1
 const versionText=VERSION.toFixed(2).replace(/0$/,"").replace(/(\.\d)(\d)$/,"$1.$2");
 // Infokarte nach einem Update: je Version die Punkte, die sich für die Nutzer geändert haben. Neueste oben, bei jeder neuen Version ergänzen.
 const NEUES={
+ "12.4":[
+  "Der Betrag ist beim Eintippen grün bei Einnahmen und rot bei Ausgaben.",
+  "Im Feld „Monat“ steht jetzt auch das Jahr, zu dem die Buchung zählt.",
+  "Fehlt der Betrag, sagt dir die App das jetzt in einem eigenen Fenster."
+ ],
+ "12.3":[
+  "Drei neue Kästen zeigen Einnahmen, Ausgaben und Saldo des laufenden Monats. Der Akku leert sich mit deinen Ausgaben.",
+  "Was am Monatsende übrig ist oder fehlt, nimmt der Saldo in den nächsten Monat mit.",
+  "Über das Zahnrad oben kannst du deinen Kontostand eintragen, dann rechnet der Saldo davon aus weiter. Mit Google gilt er auf allen deinen Geräten.",
+  "In „Letzte Buchungen“ sind Einnahmen grün und Ausgaben rot."
+ ],
  "12.2":[
   "Neuer Knopf „Anleitung“: Er öffnet die Bedienungsanleitung. Mit Google-Anmeldung liegt sie danach auch als PDF in deinem Google Drive.",
   "Bei „Kategorien bearbeiten“ klappt die Tastatur erst auf, wenn du in ein Feld tippst."
@@ -242,6 +290,9 @@ function katSymbol(){
  const k=katFinden($("kat").value);
  const passt=k&&k.gruppe!=="Einnahmen"&&k.gruppe!=="Nur ausgelegt"&&SYMBOL_NAMEN.find(([r])=>r.test(k.name));
  $("katSymbol").innerHTML=SYMBOLE[passt?passt[1]:SYMBOL_GRUPPEN[k?.gruppe]||"etikett"];
+ // Farbe des Betrags wie in der Liste: Einnahme grün, Ausgabe rot, zählt nicht weiß
+ const r=richtung({kat:$("kat").value});
+ $("betragFeld").classList.toggle("plus",r>0);$("betragFeld").classList.toggle("minus",r<0);
 }
 function neueId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 let kategorien=JSON.parse(localStorage.getItem("hb_kategorien")||"null"); // [{id,name,gruppe,aktiv}]
@@ -272,12 +323,17 @@ function gruppenAuswahl(sel,wert){
 }
 MONATE.forEach(m=>$("monat").add(new Option(m,m)));
 function heute(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-function monatSetzen(){const m=parseInt($("datum").value.slice(5,7));if(m)$("monat").value=MONATE[m-1];}
+function monatSetzen(){
+ const m=parseInt($("datum").value.slice(5,7));if(!m)return;
+ $("monat").value=MONATE[m-1];
+ for(const o of $("monat").options)o.textContent=o.value+" "+$("datum").value.slice(0,4); // gespeichert wird nur der Monatsname, das Jahr kommt aus dem Datum
+}
 let vorgabe=heute(); // von der App eingesetztes Datum
 $("datum").value=vorgabe;monatSetzen();
 // Blieb die App über Mitternacht offen, das Datum nachziehen, außer es wurde von Hand geändert
 document.addEventListener("visibilitychange",()=>{
  if(document.hidden||vorgabe===heute())return;
+ standZeigen();
  if($("datum").value===vorgabe){$("datum").value=heute();monatSetzen();}
  vorgabe=heute();
 });
@@ -435,6 +491,55 @@ $("betrag").addEventListener("input",euroZeigen);
 function ausgabenImMonat(jahr,monat){
  return daten.filter(d=>d.datum.startsWith(jahr)&&d.monat===monat&&["Fixkosten","Variable Kosten"].includes(katFinden(d.kat)?.gruppe)).reduce((s,d)=>s+d.betrag,0);
 }
+// --- Kästen Einnahmen, Saldo, Ausgaben ---
+// +1 Einnahme, -1 Ausgabe, 0 zählt nicht
+function richtung(d){const g=katFinden(d.kat)?.gruppe;return g==="Einnahmen"?1:g==="Fixkosten"||g==="Variable Kosten"?-1:0;}
+// Monat, zu dem die Buchung zählt, als fortlaufende Zahl. Wie in der Google-Tabelle: Jahr aus dem Datum, Monat aus dem Feld „Monat“
+const zaehlMonat=d=>12*d.datum.slice(0,4)+MON.indexOf(d.monat);
+const cent=x=>Math.round(x*100)/100||0;
+// Kontostand: {betrag, datum, bekannt: Buchungen dieses Tages, die schon darin stecken, alt, altBis}. null = nichts eingetragen.
+// Bei angemeldeten Nutzern gleicht google.js ihn über eine eigene Datei mit den anderen Geräten ab, nie über die Tabelle.
+// kontoZeit: wann er zuletzt eingetragen oder entfernt wurde, die neueste Eingabe gilt. 0 = noch nie.
+// „alt“ und hb_saldoAlt sammeln Buchungen, die google.js nach zwei Jahren aus der App nimmt, sonst würde der Saldo dabei springen.
+let konto=JSON.parse(localStorage.getItem("hb_konto")||"null"),kontoZeit=+(localStorage.getItem("hb_kontoZeit")||0);
+function kontoSichern(){localStorage.setItem("hb_konto",JSON.stringify(konto));localStorage.setItem("hb_kontoZeit",kontoZeit);}
+// Eingabe auf diesem Gerät. Muss auch bei falsch gehender Uhr neuer sein als der bisherige Stand.
+function kontoSetzen(k){konto=k;kontoZeit=Math.max(Date.now(),kontoZeit+1);kontoSichern();standZeigen();$("einstDialog").close();googleAbgleich();}
+const nachKonto=d=>d.datum>konto.datum||d.datum===konto.datum&&!konto.bekannt.includes(d.id);
+const summe=(liste,f=richtung)=>liste.reduce((s,d)=>s+f(d)*d.betrag,0);
+function saldoAltMerken(weg){
+ localStorage.setItem("hb_saldoAlt",cent(+(localStorage.getItem("hb_saldoAlt")||0)+summe(weg)));
+ if(konto){konto.alt=cent(konto.alt+summe(weg.filter(nachKonto)));konto.altBis=+abJahresanfang().slice(0,4);kontoSichern();}
+}
+function standRechnen(){
+ const jetzt=12*heute().slice(0,4)+ +heute().slice(5,7)-1,monat=daten.filter(d=>zaehlMonat(d)===jetzt),bisher=daten.filter(d=>zaehlMonat(d)<=jetzt);
+ const ein=cent(summe(monat,d=>richtung(d)>0)),aus=cent(summe(monat,d=>richtung(d)<0));
+ const saldo=cent(konto?konto.betrag+konto.alt+summe(bisher.filter(nachKonto)):+(localStorage.getItem("hb_saldoAlt")||0)+summe(bisher));
+ const voll=cent(saldo+aus); // Guthaben vom Monatsanfang plus Einnahmen = 100 %
+ // Ohne Guthaben vom Monatsanfang erst zeigen, wenn es Einnahmen und Ausgaben gibt
+ return {ein,aus,saldo,zeigen:!!konto||cent(voll-ein)!==0||ein>0&&aus>0,anteil:voll>0?Math.min(1,Math.max(0,saldo/voll)):0};
+}
+function standZeigen(){
+ const {ein,aus,saldo,zeigen,anteil}=standRechnen();
+ for(const [id,x] of [["standEin",ein],["standAus",aus],["standSaldo",saldo]]){$(id).textContent=euro(x);$(id).classList.toggle("lang",euro(x).length>10);}
+ document.querySelectorAll("#stand small").forEach(e=>{e.textContent=MON[+heute().slice(5,7)-1];});
+ $("standSaldo").hidden=$("akku").hidden=!zeigen;
+ $("akku").ariaLabel="Noch "+Math.round(anteil*100)+" Prozent übrig";
+ Object.assign($("akku").firstElementChild.style,{width:anteil*100+"%",background:anteil>.5?"#35c98b":anteil>.2?"#f5a13a":"#f0524a"});
+}
+$("zahnrad").onclick=()=>{
+ $("konto").value=$("kontoFehler").textContent="";$("kontoMinus").checked=false;
+ $("kontoDa").hidden=$("kontoWeg").hidden=!konto;
+ if(konto)$("kontoDa").textContent="Zuletzt eingetragen: "+euro(konto.betrag)+" am "+datumDE(konto.datum)+". Passt der Saldo nicht mehr, trag den aktuellen Kontostand neu ein.";
+ $("einstDialog").showModal();
+};
+$("kontoSpeichern").onclick=()=>{
+ let b=betragLesen($("konto").value);
+ if(isNaN(b)){$("kontoFehler").textContent="Bitte einen Betrag eingeben, zum Beispiel 1250,00.";return;}
+ if($("kontoMinus").checked)b=-Math.abs(b);
+ kontoSetzen({betrag:b,datum:heute(),bekannt:daten.filter(d=>d.datum===heute()).map(d=>d.id),alt:0,altBis:0});
+};
+$("kontoWeg").onclick=()=>kontoSetzen(null);
 let gespeichertZeit;
 function gespeichertZeigen(d){
  document.activeElement?.blur(); // Tastatur schließen, sonst verdeckt sie auf dem iPhone die Meldung
@@ -445,10 +550,16 @@ function gespeichertZeigen(d){
  $("gespeichert").classList.add("an");
  clearTimeout(gespeichertZeit);gespeichertZeit=setTimeout(()=>$("gespeichert").classList.remove("an"),6000);
 }
+// Hinweis im Aussehen der App, danach gleich weiter im fehlenden Feld
+function hinweis(text,feld){
+ $("hinweisText").textContent=text;
+ $("hinweisOk").onclick=()=>{$("hinweisDialog").close();$(feld).focus();};
+ $("hinweisDialog").showModal();
+}
 function speichern(){
  const b=parseFloat($("betrag").value.replace(/\./g,"").replace(",","."));
- if(!$("datum").value){alert("Bitte Datum eingeben");return;}
- if(isNaN(b)||b<=0){alert("Bitte gültigen Betrag eingeben");return;}
+ if(!$("datum").value){hinweis("Du musst zuerst ein Datum eingeben","datum");return;}
+ if(isNaN(b)||b<=0){hinweis("Du musst zuerst einen Betrag eingeben","betrag");return;}
  daten.push({id:neueId(),datum:$("datum").value,
   beschr:$("beschr").value.trim(),kat:$("kat").value,monat:$("monat").value,betrag:b});
  localStorage.setItem("hb_letzteKat",$("kat").value);
@@ -463,6 +574,7 @@ function loeschen(id){
  $("loeschDialog").showModal();
 }
 function anzeigen(){
+ standZeigen();
  $("info").textContent=daten.length+" Buchung(en) gespeichert · Version\u00a0"+versionText;
  // Neueste zuerst; am selben Tag zuerst die zuletzt eingetragene
  const s=[...daten].reverse().sort((a,b)=>b.datum.localeCompare(a.datum));
@@ -482,7 +594,7 @@ function anzeigen(){
  $("aeltere").hidden=!alt.length;
  $("aeltere").firstElementChild.textContent="Ältere Buchungen ("+alt.length+")";
 }
-function zeile(d){return `<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div class="wert">${euro(d.betrag)}<button class="del" onclick="loeschen('${d.id}')" aria-label="Buchung löschen">✕</button></div></div>`;}
+function zeile(d){return `<div class="row"><div>${d.beschr?esc(d.beschr):"(ohne Beschreibung)"}<small>${datumDE(d.datum)} · ${esc(d.kat)}</small></div><div class="wert"><span${["",' class="plus"',' class="minus"'].at(richtung(d))}>${euro(d.betrag)}</span><button class="del" onclick="loeschen('${d.id}')" aria-label="Buchung löschen">✕</button></div></div>`;}
 // --- CSV-Dateien einlesen: Export-Dateien der App bis Version 7, Tabellen aus Excel oder Google, Kontoauszüge ---
 function csvText(puffer){
  try{return new TextDecoder("utf-8",{fatal:true}).decode(puffer);}

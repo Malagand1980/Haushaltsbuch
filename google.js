@@ -246,14 +246,37 @@ async function abgleichen(){
  const weg=new Set(daten.filter(d=>d.datum<abJahresanfang()&&G.done[d.id]===stand(d)));
  if(weg.size){for(const d of weg)delete G.done[d.id];G.alt=true;}
  merken();
- if(weg.size){daten=daten.filter(d=>!weg.has(d));sichern();anzeigen();}
+ if(weg.size){saldoAltMerken([...weg]);daten=daten.filter(d=>!weg.has(d));sichern();anzeigen();}
 }
 async function uebertragen(){
  if(laeuft){nochmal=true;return;}
  laeuft=true;const nr=abgemeldet;let f;
- try{do{nochmal=false;melden("Wird in deine Google-Tabelle übertragen …");await abgleichen();}while(nochmal&&nr===abgemeldet);}
+ try{do{nochmal=false;melden("Wird in deine Google-Tabelle übertragen …");await abgleichen();await kontoAbgleichen();}while(nochmal&&nr===abgemeldet);}
  catch(e){f=e;if(!e.code)console.error(e);}
  laeuft=false;zeigen(f);
+}
+// Lädt eine Datei samt Angaben hoch: mit id wird der Inhalt ausgetauscht, sonst entsteht eine neue
+async function hochladen(id,angaben,inhalt){
+ const grenze="haushaltsbuch"+neueId();
+ const alles=new Blob(["--"+grenze+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(angaben)+"\r\n--"+grenze+"\r\nContent-Type: "+angaben.mimeType+"\r\n\r\n",inhalt,"\r\n--"+grenze+"--"],{type:"multipart/related; boundary="+grenze});
+ return (await api(id?"PATCH":"POST",DRIVE.replace("/drive/","/upload/drive/")+(id?"/"+id:"")+"?uploadType=multipart&fields=id",alles)).id;
+}
+// --- Kontostand auf allen Geräten ---
+// Liegt in einer eigenen Datei, nie in der Tabelle. Läuft nach abgleichen(), dann sind die Buchungen beider Geräte schon gleich.
+// Die neueste Eingabe gilt. Bei gleicher Eingabe zählt, wer die Buchungen früherer Jahre schon weiter zusammengerechnet hat (altBis).
+async function kontoAbgleichen(){
+ const suche="trashed=false and appProperties has { key='haushaltsbuch' and value='kontostand' }";
+ const neuer=(a,b)=>a.zeit-b.zeit||a.altBis-b.altBis,hier=()=>({zeit:kontoZeit,altBis:konto?.altBis||0});
+ const [da]=((await api("GET",DRIVE+"?orderBy=createdTime&fields=files(id,appProperties)&q="+encodeURIComponent(suche))).files||[])
+  .map(f=>({id:f.id,zeit:+f.appProperties?.zeit||0,altBis:+f.appProperties?.altBis||0})).filter(f=>f.zeit).sort((a,b)=>neuer(b,a));
+ if(da&&neuer(da,hier())>0){
+  const k=await api("GET",DRIVE+"/"+da.id+"?alt=media");
+  if(neuer(da,hier())>0){konto=k;kontoZeit=da.zeit;kontoSichern();standZeigen();return;} // sonst inzwischen hier neu eingetragen
+ }
+ const jetzt=hier();
+ if(!jetzt.zeit||da&&neuer(jetzt,da)<=0)return;
+ const angaben={mimeType:"application/json",appProperties:{haushaltsbuch:"kontostand",zeit:String(jetzt.zeit),altBis:String(jetzt.altBis)},...(!da&&{name:"Haushaltsbuch Kontostand.json"})};
+ await hochladen(da?.id,angaben,JSON.stringify(konto));
 }
 // --- Anleitung ---
 // Legt die PDF in „Meine Ablage“ ab, höchstens einmal je Konto. Nach einem Update der App tauscht sie den Inhalt der vorhandenen Datei aus.
@@ -263,9 +286,7 @@ async function anleitungAblegen(){
  if(da&&+da.appProperties.version>=VERSION)return da.id;
  const pdf=await fetch(ANLEITUNG,{cache:"no-cache"}).then(a=>{if(!a.ok)throw fehler("netz");return a.blob();},()=>{throw fehler("netz");});
  const angaben={mimeType:"application/pdf",appProperties:{haushaltsbuch:"anleitung",version:String(VERSION)},...(!da&&{name:"Haushaltsbuch Bedienungsanleitung.pdf"})};
- const grenze="haushaltsbuch"+neueId();
- const inhalt=new Blob(["--"+grenze+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(angaben)+"\r\n--"+grenze+"\r\nContent-Type: application/pdf\r\n\r\n",pdf,"\r\n--"+grenze+"--"],{type:"multipart/related; boundary="+grenze});
- return (await api(da?"PATCH":"POST",DRIVE.replace("/drive/","/upload/drive/")+(da?"/"+da.id:"")+"?uploadType=multipart&fields=id",inhalt)).id;
+ return hochladen(da?.id,angaben,pdf);
 }
 const anleitungDirekt=anleitungOeffnen;
 anleitungOeffnen=()=>{
